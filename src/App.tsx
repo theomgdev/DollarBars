@@ -10,6 +10,8 @@ import { pushRecent, readRecents, readViewFromUrl, useSettings, writeViewToUrl }
 import { VolumeChart, type ChartHandle } from './components/VolumeChart';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { SettingsPanel } from './components/SettingsPanel';
+import { IndicatorsPanel } from './components/IndicatorsPanel';
+import { computeIndicators, type IndicatorInstance } from './domain/indicators';
 import { HelpDialog } from './components/HelpDialog';
 import { EmptyOverlay, ErrorOverlay, LivePill, LoadingOverlay } from './components/StatusViews';
 import { SidePanel } from './components/SidePanel';
@@ -60,7 +62,8 @@ export default function App() {
   const [multiplier, setMultiplier] = useState(initial.multiplier);
   const [settings, updateSettings, resetSettings] = useSettings();
   const [recents, setRecents] = useState(readRecents);
-  const [panel, setPanel] = useState<'picker' | 'settings' | 'help' | undefined>();
+  const [panel, setPanel] = useState<'picker' | 'settings' | 'help' | 'indicators' | undefined>();
+  const [indicatorFocus, setIndicatorFocus] = useState<string>();
   const [hovered, setHovered] = useState<DollarBar>();
   const [fullscreen, setFullscreen] = useState(false);
   const chartRef = useRef<ChartHandle>(null);
@@ -82,6 +85,8 @@ export default function App() {
   const threshold = unit * multiplier;
   const closedBars = useMemo(() => (threshold > 0 ? volumeBars(data.candles, { threshold }) : []), [data.candles, threshold]);
   const bars = useMemo(() => withLiveMinute(closedBars, data.liveMinute), [closedBars, data.liveMinute]);
+  const indicators = useMemo(() => computeIndicators(bars, settings.indicators), [bars, settings.indicators]);
+  const visibleIndicators = settings.indicators.filter((item) => item.visible).length;
 
   const lastPrice = data.liveMinute?.close ?? data.candles.at(-1)?.close;
   const firstPrice = data.candles[0]?.open;
@@ -123,6 +128,11 @@ export default function App() {
   }, []);
 
   const closePanel = useCallback(() => setPanel(undefined), []);
+  const openIndicators = useCallback((uid?: string) => {
+    setIndicatorFocus(uid);
+    setPanel('indicators');
+  }, []);
+  const setIndicators = useCallback((next: IndicatorInstance[]) => updateSettings({ indicators: next }), [updateSettings]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -144,6 +154,7 @@ export default function App() {
         setPanel('picker');
       } else if (event.key === '?') setPanel('help');
       else if (event.key === 'f' || event.key === 'F') chartRef.current?.fitAll();
+      else if (event.key === 'i' || event.key === 'I') openIndicators();
       else if (event.key === 'l' || event.key === 'L') chartRef.current?.goLatest();
       else {
         const choice = WINDOWS.find((item) => item.key === event.key);
@@ -152,7 +163,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panel, provider.maxHistoryDays]);
+  }, [panel, provider.maxHistoryDays, openIndicators]);
 
   const ready = data.phase === 'ready';
   const noData = ready && data.candles.length === 0;
@@ -219,6 +230,13 @@ export default function App() {
           </div>
         </fieldset>
 
+        <div className="control">
+          <span className="control-legend" aria-hidden="true">Studies</span>
+          <button type="button" className="indicators-button" onClick={() => openIndicators()} title="Key I" aria-haspopup="dialog">
+            Indicators <span className="count">{visibleIndicators}</span>
+          </button>
+        </div>
+
         <p className="control-readout">
           {ready && threshold > 0
             ? <>Each candle = <b>{formatNotional(threshold, shown.quote)}</b> traded · <b>{bars.length.toLocaleString('en-US')}</b> candles</>
@@ -246,9 +264,10 @@ export default function App() {
             timeZone={settings.timeZone}
             palette={palette}
             showDuration={settings.showDuration}
+            indicators={indicators}
             onHover={setHovered}
+            onIndicatorClick={openIndicators}
           />
-          {settings.showDuration && ready && bars.length > 0 && <span className="duration-label">Time per candle</span>}
           {data.phase === 'loading' && <LoadingOverlay instrument={shown} provider={provider} progress={data.progress} rateWait={data.rateWait} onCancel={data.cancel} />}
           {data.phase === 'error' && data.error && (
             <ErrorOverlay error={data.error} provider={provider} instrument={shown} onRetry={data.retry} onPick={() => setPanel('picker')} onSettings={() => setPanel('settings')} />
@@ -287,6 +306,7 @@ export default function App() {
       )}
       {panel === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={closePanel} />}
       {panel === 'help' && <HelpDialog onClose={closePanel} />}
+      {panel === 'indicators' && <IndicatorsPanel indicators={settings.indicators} focusUid={indicatorFocus} onChange={setIndicators} onClose={closePanel} />}
     </div>
   );
 }

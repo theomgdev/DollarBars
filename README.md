@@ -98,9 +98,18 @@ network blocks them.
   Your choice is kept in the address, so a link reopens the same view.
 - **Live:** the status next to the price says whether data is streaming, polling, reconnecting,
   paused (hidden tab) or offline. The candle that is still filling is shown in the side panel.
+- **Indicators:** press `I` or the Indicators button. 23 studies in five groups: SMA, EMA, WMA,
+  Hull and rolling VWAP; Bollinger, Keltner and Donchian; Parabolic SAR, SuperTrend, Ichimoku, ADX/DMI
+  and Aroon; RSI, MACD, Stochastic, Stochastic RSI, CCI, Williams %R and rate of change; ATR, MFI and
+  OBV. Each one can be switched on and off, tuned and recoloured, and several copies can run side by
+  side (EMA 21 and EMA 50, say). Overlays sit on the price; oscillators get their own pane, and the
+  pane edges can be dragged. Click a reading on the chart to edit that study.
+  Every length counts **dollar candles**, not minutes: RSI 14 is the last 14 equal slices of money
+  traded. Volume-weighted studies (MFI, OBV, VWAP) are offered too, with a note that they mostly track
+  price here, since every candle holds about the same money.
 - **Settings:** ink or paper theme, candle colours, local time or UTC, the time-per-candle strip,
   the proxy, the Twelve Data key, and clearing downloaded history.
-- **Keys:** `/` market, `1`–`5` history, `F` fit all, `L` latest, `?` help, `Esc` close.
+- **Keys:** `/` market, `1`–`5` history, `F` fit all, `L` latest, `I` indicators, `?` help, `Esc` close.
 
 ## Stack
 

@@ -30,6 +30,13 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <strong>1×</strong> is the busiest single minute in the loaded history, so no minute ever has to be split.
           2×, 5× and 10× make each candle hold that much more, for a calmer, longer view.
         </p>
+        <h3>Indicators</h3>
+        <p>
+          RSI, MACD, moving averages, bands and the rest are worked out on these dollar candles, not on clock time.
+          RSI 14 looks back over 14 equal slices of money traded, so a quiet night can't stretch it out and a busy hour
+          gets the weight its trading deserves. Add, hide and tune them under <strong>Indicators</strong>, or click a
+          reading on the chart.
+        </p>
         <h3>Live updates</h3>
         <p>
           The last candle keeps filling as trades arrive. Its dashed outline in the side panel means the current minute
@@ -41,6 +48,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>History window</dd>
           <dt><kbd>F</kbd></dt><dd>Fit the whole history</dd>
           <dt><kbd>L</kbd></dt><dd>Jump to the latest candles</dd>
+          <dt><kbd>I</kbd></dt><dd>Indicators</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close any panel</dd>
         </dl>
         <p className="help-small">Not investment advice. Source code on <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">GitHub</a>.</p>

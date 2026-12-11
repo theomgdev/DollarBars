@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Instrument, ProviderId } from '../domain/types';
 import type { TimeZoneMode } from '../domain/format';
+import { DEFAULT_INDICATORS, sanitizeIndicators, type IndicatorInstance } from '../domain/indicators';
 
 export interface Settings {
   theme: 'system' | 'ink' | 'paper';
@@ -9,6 +10,8 @@ export interface Settings {
   showDuration: boolean;
   proxyTemplate: string;
   twelveDataKey: string;
+  /** Indicators in the order they were added; hidden ones keep their settings. */
+  indicators: IndicatorInstance[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showDuration: true,
   proxyTemplate: '',
   twelveDataKey: '',
+  indicators: DEFAULT_INDICATORS,
 };
 
 const SETTINGS_KEY = 'dollarbars:settings:v1';
@@ -33,7 +37,10 @@ function read<T>(key: string, fallback: T): T {
 }
 
 export function useSettings(): [Settings, (patch: Partial<Settings>) => void, () => void] {
-  const [settings, setSettings] = useState<Settings>(() => read(SETTINGS_KEY, DEFAULT_SETTINGS));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const stored = read(SETTINGS_KEY, DEFAULT_SETTINGS);
+    return { ...stored, indicators: stored.indicators === DEFAULT_SETTINGS.indicators ? DEFAULT_INDICATORS : sanitizeIndicators(stored.indicators) };
+  });
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -41,11 +48,9 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void, ()
       // Private mode or full storage: settings still work for this visit.
     }
   }, [settings]);
-  return [
-    settings,
-    (patch) => setSettings((current) => ({ ...current, ...patch })),
-    () => setSettings(DEFAULT_SETTINGS),
-  ];
+  const update = useCallback((patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })), []);
+  const reset = useCallback(() => setSettings(DEFAULT_SETTINGS), []);
+  return [settings, update, reset];
 }
 
 export function readRecents(): Instrument[] {
