@@ -175,7 +175,7 @@ export function InstrumentPicker({ current, settings, recents, onPick, onClose, 
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={remoteSearch ? `Search ${provider.label} — company, ticker, index…` : `Filter ${provider.label} markets — BTC, ETH/TRY…`}
+              placeholder={remoteSearch ? `Search ${provider.label} — company, ticker, index…` : `Filter ${provider.label} markets — ${provider.featured.slice(0, 2).map((item) => item.base).join(', ')}…`}
               aria-label="Search markets"
               aria-controls="picker-results"
               spellCheck={false}
