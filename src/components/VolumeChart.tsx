@@ -322,6 +322,8 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
         return { output, series };
       });
       const anchor = outputs.find(({ output }) => output.style !== 'histogram')?.series ?? outputs[0]?.series;
+      // Room above and below so a pane's top and bottom axis labels don't touch the separators.
+      if (index > 0) anchor?.priceScale().applyOptions({ scaleMargins: { top: 0.14, bottom: 0.1 } });
       for (const level of def.levels ?? []) {
         anchor?.createPriceLine({ price: level, color: colors.crosshair, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
       }
@@ -429,7 +431,8 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
       title={`${item.def.name}: change or hide it`}
     >
       <span className="legend-name">{item.label}</span>
-      {item.def.outputs.map((output) => (
+      {/* Lines first, the histogram's uncoloured reading last. */}
+      {[...item.def.outputs].sort((a, b) => Number(a.style === 'histogram') - Number(b.style === 'histogram')).map((output) => (
         <span
           key={output.key}
           className="legend-value"
