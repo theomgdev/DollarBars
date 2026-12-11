@@ -1,9 +1,11 @@
 /**
- * DollarBars CORS proxy for Yahoo Finance — a Cloudflare Worker.
+ * DollarBars CORS proxy — a Cloudflare Worker.
  *
  * Yahoo's chart and search endpoints send no CORS headers, so a web page can't
- * read them directly. This worker forwards GET requests to Yahoo only (nothing
- * else), and adds the CORS headers. Deploy it on a free Cloudflare account:
+ * read them directly, and some exchanges refuse browsers in some regions. This
+ * worker forwards GET requests to the public market-data endpoints DollarBars
+ * uses (nothing else) and adds the CORS headers. Deploy it on a free Cloudflare
+ * account:
  *
  *   1. dash.cloudflare.com → Workers & Pages → Create → Worker → "Hello World".
  *   2. Replace the code with this file and press Deploy.
@@ -13,8 +15,16 @@
  * Optional: set ALLOWED_ORIGIN (Settings → Variables) to your DollarBars address,
  * e.g. https://theomgdev.github.io, so other sites can't use your worker.
  */
-const ALLOWED_HOSTS = new Set(['query1.finance.yahoo.com', 'query2.finance.yahoo.com']);
-const ALLOWED_PATHS = [/^\/v8\/finance\/chart\//, /^\/v1\/finance\/search$/];
+// Public, read-only market data only. Each host is limited to the paths DollarBars calls.
+const ALLOWED = {
+  'query1.finance.yahoo.com': [/^\/v8\/finance\/chart\//, /^\/v1\/finance\/search$/],
+  'query2.finance.yahoo.com': [/^\/v8\/finance\/chart\//, /^\/v1\/finance\/search$/],
+  'api.binance.com': [/^\/api\/v3\/(klines|ticker\/24hr|exchangeInfo)$/],
+  'data-api.binance.vision': [/^\/api\/v3\/(klines|ticker\/24hr|exchangeInfo)$/],
+  'api.bybit.com': [/^\/v5\/market\/(kline|tickers)$/],
+  'www.okx.com': [/^\/api\/v5\/market\/(candles|history-candles|tickers)$/],
+  'api.exchange.coinbase.com': [/^\/products(\/[A-Za-z0-9-]+\/candles)?$/],
+};
 
 function cors(origin, env) {
   const allowed = env.ALLOWED_ORIGIN || '*';
@@ -42,8 +52,9 @@ export default {
     } catch {
       return new Response('Pass the Yahoo address as ?url=', { status: 400, headers });
     }
-    if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.host) || !ALLOWED_PATHS.some((path) => path.test(target.pathname))) {
-      return new Response('Only Yahoo Finance chart and search are proxied', { status: 403, headers });
+    const paths = ALLOWED[target.host];
+    if (target.protocol !== 'https:' || !paths || !paths.some((path) => path.test(target.pathname))) {
+      return new Response('Only public market-data endpoints used by DollarBars are proxied', { status: 403, headers });
     }
 
     const upstream = await fetch(target.toString(), {

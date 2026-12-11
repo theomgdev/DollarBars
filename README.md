@@ -63,7 +63,10 @@ Everything runs in the browser; there is no backend. Each source is a small adap
 approximated as `volume × (high + low + close) / 3` and the app labels it as an estimate.
 
 Whether a crypto exchange answers a web page directly (CORS) can change, and can depend on the
-country. If a source is unreachable, the app says so and offers another source or your proxy.
+country. In a test from a US cloud browser on 11 Dec 2026, Binance and OKX loaded directly;
+Bybit and Coinbase did not ("Failed to fetch"), which may be a regional block or missing CORS
+headers. If a source is unreachable, the app says so and retries through your proxy when one
+is set.
 
 ### Why not ccxt or yfinance?
 
@@ -76,7 +79,8 @@ country. If a source is unreachable, the app says so and offers another source o
 ### Yahoo Finance proxy (stocks and indices)
 
 Yahoo sends no CORS headers, so the browser needs a relay. `proxy/cloudflare-worker.js` is a
-ready Cloudflare Worker that forwards only Yahoo's chart and search endpoints:
+ready Cloudflare Worker that forwards only the public market-data endpoints DollarBars uses
+(Yahoo chart and search, plus the exchanges' candle and ticker endpoints):
 
 1. On a free Cloudflare account: Workers & Pages → Create → Worker, paste the file, Deploy.
 2. In DollarBars → Settings → "CORS proxy for Yahoo Finance", paste
