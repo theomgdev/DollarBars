@@ -1,13 +1,21 @@
-export type MarketProvider = 'binance' | 'binance-vision';
+export type ProviderId = 'binance' | 'bybit' | 'okx' | 'coinbase' | 'yahoo' | 'twelvedata';
+
+export type AssetClass = 'crypto' | 'stock' | 'etf' | 'index' | 'fx' | 'future' | 'fund' | 'other';
 
 export interface Instrument {
-  id: string;
+  provider: ProviderId;
+  /** The symbol exactly as the provider's API expects it (BTCUSDT, BTC-USDT, AAPL, ^GSPC …). */
   symbol: string;
-  displaySymbol: string;
+  base: string;
+  /** Currency the price and the turnover are quoted in (USDT, USD, TRY …). Empty when unknown yet. */
+  quote: string;
   name: string;
-  quoteAsset: string;
-  category: 'Major' | 'Layer 1' | 'DeFi' | 'Meme' | 'USD Stable';
-  provider: MarketProvider;
+  assetClass: AssetClass;
+  exchange?: string;
+  /** 24h turnover in quote currency, when the provider's listing includes it. */
+  volume24h?: number;
+  change24h?: number;
+  lastPrice?: number;
 }
 
 export interface MinuteCandle {
@@ -17,12 +25,14 @@ export interface MinuteCandle {
   high: number;
   low: number;
   close: number;
-  /** Traded base-asset quantity. */
+  /** Traded base-asset quantity (shares for stocks). */
   baseVolume: number;
-  /** Executed quote notional. BTCUSDT therefore represents USDT. */
+  /** Executed quote notional. For providers without native turnover it is estimated, see `estimated`. */
   quoteVolume: number;
   /** Number of constituent trades when the venue provides it. */
   trades?: number;
+  /** True when quoteVolume was estimated as baseVolume × typical price. */
+  estimated?: boolean;
 }
 
 export interface DollarBar {
@@ -40,6 +50,8 @@ export interface DollarBar {
   minuteCount: number;
   durationMs: number;
   isComplete: boolean;
+  /** True when the bar includes the still-trading current minute (live, provisional). */
+  isProvisional?: boolean;
 }
 
 export interface VolumeBarOptions {
@@ -50,19 +62,13 @@ export interface VolumeBarOptions {
 }
 
 export interface HistoryProgress {
+  /** Pages finished so far for this load. */
+  donePages: number;
+  /** Pages this load needs in total (0 when everything came from cache). */
+  totalPages: number;
+  /** Source minutes received so far, cached ones included. */
   loadedCandles: number;
-  receivedPages: number;
-  requestedPages: number;
-  oldestLoadedAt?: number;
+  /** Minutes this load expects at most (window length). */
+  expectedCandles: number;
+  startedAt: number;
 }
-
-export const FEATURED_INSTRUMENTS: Instrument[] = [
-  { id: 'btcusdt', symbol: 'BTCUSDT', displaySymbol: 'BTC / USDT', name: 'Bitcoin', quoteAsset: 'USDT', category: 'Major', provider: 'binance' },
-  { id: 'ethusdt', symbol: 'ETHUSDT', displaySymbol: 'ETH / USDT', name: 'Ethereum', quoteAsset: 'USDT', category: 'Layer 1', provider: 'binance' },
-  { id: 'solusdt', symbol: 'SOLUSDT', displaySymbol: 'SOL / USDT', name: 'Solana', quoteAsset: 'USDT', category: 'Layer 1', provider: 'binance' },
-  { id: 'bnbusdt', symbol: 'BNBUSDT', displaySymbol: 'BNB / USDT', name: 'BNB', quoteAsset: 'USDT', category: 'Layer 1', provider: 'binance' },
-  { id: 'xrpusdt', symbol: 'XRPUSDT', displaySymbol: 'XRP / USDT', name: 'XRP', quoteAsset: 'USDT', category: 'Major', provider: 'binance' },
-  { id: 'dogeusdt', symbol: 'DOGEUSDT', displaySymbol: 'DOGE / USDT', name: 'Dogecoin', quoteAsset: 'USDT', category: 'Meme', provider: 'binance' },
-  { id: 'adausdt', symbol: 'ADAUSDT', displaySymbol: 'ADA / USDT', name: 'Cardano', quoteAsset: 'USDT', category: 'Layer 1', provider: 'binance' },
-  { id: 'linkusdt', symbol: 'LINKUSDT', displaySymbol: 'LINK / USDT', name: 'Chainlink', quoteAsset: 'USDT', category: 'DeFi', provider: 'binance' },
-];

@@ -1,11 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="ink">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#080b13" />
-    <meta name="description" content="DollarBars — volume-normalized market microscopy." />
-    <title>DollarBars — Volume Microscope</title>
+    <meta name="theme-color" content="#11100e" />
+    <meta name="description" content="DollarBars charts markets in candles of equal traded money instead of equal time. Crypto, stocks and indices, live in the browser." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DollarBars</title>
+    <script>
+      try {
+        var s = JSON.parse(localStorage.getItem('dollarbars:settings:v1') || '{}');
+        var t = s.theme === 'ink' || s.theme === 'paper' ? s.theme : (matchMedia('(prefers-color-scheme: light)').matches ? 'paper' : 'ink');
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import type { Settings } from '../hooks/usePersistentState';
+import { clearHistoryCache } from '../data/history';
+import { isAbort, MarketError } from '../data/http';
+import { twelveData, yahoo } from '../data/providers/stocks';
+import { ProviderContext, floorMinute, MINUTE, type Provider } from '../data/providers/types';
+
+interface SettingsPanelProps {
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+  onReset: () => void;
+  onClose: () => void;
+}
+
+type TestState = { status: 'idle' | 'running' | 'ok' | 'fail'; message?: string };
+
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
+  return (
+    <div className="setting">
+      <span className="setting-label">{label}</span>
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map(([option, text]) => (
+          <button key={option} type="button" role="radio" aria-checked={value === option} className={value === option ? 'on' : ''} onClick={() => onChange(option)}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+async function testSource(provider: Provider, draft: Pick<Settings, 'proxyTemplate' | 'twelveDataKey'>): Promise<string> {
+  const ctx = new ProviderContext(draft, provider);
+  const to = floorMinute(Date.now());
+  // A week back covers weekends and holidays when markets are shut.
+  const candles = await provider.fetchRange(ctx, provider.featured[0], to - (7 * 24 * 60 * MINUTE), to);
+  return candles.length
+    ? `Works. ${provider.featured[0].name}: ${candles.length.toLocaleString('en-US')} minutes received.`
+    : 'Reached the source, but it returned no minutes for the test symbol.';
+}
+
+export function SettingsPanel({ settings, onChange, onReset, onClose }: SettingsPanelProps) {
+  const [proxy, setProxy] = useState(settings.proxyTemplate);
+  const [key, setKey] = useState(settings.twelveDataKey);
+  const [proxyTest, setProxyTest] = useState<TestState>({ status: 'idle' });
+  const [keyTest, setKeyTest] = useState<TestState>({ status: 'idle' });
+  const [cleared, setCleared] = useState(false);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const run = async (provider: Provider, set: (state: TestState) => void) => {
+    set({ status: 'running' });
+    try {
+      set({ status: 'ok', message: await testSource(provider, { proxyTemplate: proxy, twelveDataKey: key }) });
+    } catch (error) {
+      if (isAbort(error)) return;
+      set({ status: 'fail', message: error instanceof MarketError ? `${error.message}${error.detail ? ` (${error.detail})` : ''}` : 'Test failed.' });
+    }
+  };
+
+  const proxyDirty = proxy.trim() !== settings.proxyTemplate;
+  const keyDirty = key.trim() !== settings.twelveDataKey;
+
+  return (
+    <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <header className="drawer-head">
+          <h2 id="settings-title">Settings</h2>
+          <button type="button" className="icon-text" onClick={onClose} aria-label="Close settings">Close <kbd>Esc</kbd></button>
+        </header>
+
+        <section className="drawer-section">
+          <h3>Display</h3>
+          <Segmented label="Theme" value={settings.theme} options={[['system', 'System'], ['ink', 'Ink'], ['paper', 'Paper']]} onChange={(theme) => onChange({ theme })} />
+          <Segmented label="Candles" value={settings.candleStyle} options={[['classic', 'Green / red'], ['mono', 'Monochrome']]} onChange={(candleStyle) => onChange({ candleStyle })} />
+          <Segmented label="Times shown in" value={settings.timeZone} options={[['local', 'Local time'], ['utc', 'UTC']]} onChange={(timeZone) => onChange({ timeZone })} />
+          <label className="setting checkbox">
+            <input type="checkbox" checked={settings.showDuration} onChange={(event) => onChange({ showDuration: event.target.checked })} />
+            <span>
+              <span className="setting-label">Time-per-bar strip</span>
+              <small>Under the chart: how long each bar took to fill. Short and amber means a rush of trading.</small>
+            </span>
+          </label>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Stocks and indices</h3>
+          <div className="setting stacked">
+            <label className="setting-label" htmlFor="proxy">CORS proxy for Yahoo Finance</label>
+            <small>
+              Yahoo doesn't answer web pages directly. Deploy <code>proxy/cloudflare-worker.js</code> from the repo (free Cloudflare
+              account, two minutes), then paste its address with <code>{'{url}'}</code> where the target goes.
+              Other sources also fall back to it if your network blocks them.
+            </small>
+            <input id="proxy" value={proxy} onChange={(event) => { setProxy(event.target.value); setProxyTest({ status: 'idle' }); }} placeholder="https://dollarbars-proxy.you.workers.dev/?url={url}" spellCheck={false} autoComplete="off" />
+            <div className="setting-actions">
+              <button type="button" className="button" disabled={!proxyDirty} onClick={() => onChange({ proxyTemplate: proxy.trim() })}>Save</button>
+              <button type="button" className="button ghost" disabled={!proxy.trim() || proxyTest.status === 'running'} onClick={() => run(yahoo, setProxyTest)}>Test with S&amp;P 500</button>
+            </div>
+            {proxyTest.status !== 'idle' && <p className={`test ${proxyTest.status}`} role="status">{proxyTest.status === 'running' ? 'Testing…' : proxyTest.message}</p>}
+          </div>
+
+          <div className="setting stacked">
+            <label className="setting-label" htmlFor="twelve">Twelve Data API key</label>
+            <small>Free at twelvedata.com: 800 requests a day, 8 a minute. Kept only in this browser and sent only to Twelve Data.</small>
+            <input id="twelve" value={key} onChange={(event) => { setKey(event.target.value); setKeyTest({ status: 'idle' }); }} placeholder="Paste your key" spellCheck={false} autoComplete="off" type="password" />
+            <div className="setting-actions">
+              <button type="button" className="button" disabled={!keyDirty} onClick={() => onChange({ twelveDataKey: key.trim() })}>Save</button>
+              <button type="button" className="button ghost" disabled={!key.trim() || keyTest.status === 'running'} onClick={() => run(twelveData, setKeyTest)}>Test with Apple</button>
+            </div>
+            {keyTest.status !== 'idle' && <p className={`test ${keyTest.status}`} role="status">{keyTest.status === 'running' ? 'Testing…' : keyTest.message}</p>}
+          </div>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Data</h3>
+          <div className="setting-actions">
+            <button type="button" className="button ghost" onClick={() => { clearHistoryCache(); setCleared(true); }}>{cleared ? 'Downloaded history cleared' : 'Clear downloaded history'}</button>
+            <button type="button" className="button ghost" onClick={() => { onReset(); setProxy(''); setKey(''); }}>Reset all settings</button>
+          </div>
+          <small className="drawer-foot">History you load stays in memory until you close the tab, so switching back to a market is instant.</small>
+        </section>
+      </aside>
+    </div>
+  );
+}

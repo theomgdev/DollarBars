@@ -1,206 +1,292 @@
-import { Activity, ChevronDown, CircleHelp, Clock3, Database, Github, Layers3, Maximize2, Radio, Search, Settings2, Sparkles, Zap } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { VolumeChart } from './components/VolumeChart';
-import { listBinanceSymbols, loadMinuteHistory } from './data/binance';
-import type { DollarBar, Instrument, MinuteCandle } from './domain/types';
-import { FEATURED_INSTRUMENTS } from './domain/types';
-import { formatNotional, peakMinuteNotional, volumeBars } from './domain/volumeBars';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DollarBar, Instrument } from './domain/types';
+import { formatNotional, formatPercent, formatPrice, pairLabel, priceDecimals } from './domain/format';
+import { peakMinuteNotional, volumeBars, withLiveMinute } from './domain/volumeBars';
+import { providerById, requireProvider } from './data/providers';
+import { binance } from './data/providers/binance';
+import { metaFor } from './data/providers/stocks';
+import { useMarketData } from './hooks/useMarketData';
+import { pushRecent, readRecents, readViewFromUrl, useSettings, writeViewToUrl } from './hooks/usePersistentState';
+import { VolumeChart, type ChartHandle } from './components/VolumeChart';
+import { InstrumentPicker } from './components/InstrumentPicker';
+import { SettingsPanel } from './components/SettingsPanel';
+import { HelpDialog } from './components/HelpDialog';
+import { EmptyOverlay, ErrorOverlay, LivePill, LoadingOverlay } from './components/StatusViews';
+import { SidePanel } from './components/SidePanel';
+import { Wordmark } from './components/Logo';
+import { chartPalette, type ResolvedTheme } from './components/theme';
 import './styles/app.css';
 
-const DAY = 24 * 60 * 60 * 1000;
 const WINDOWS = [
-  { label: '24H', days: 1 },
-  { label: '7D', days: 7 },
-  { label: '30D', days: 30 },
-  { label: '90D', days: 90 },
+  { key: '1', label: '1D', days: 1, long: '24 hours' },
+  { key: '2', label: '3D', days: 3, long: '3 days' },
+  { key: '3', label: '7D', days: 7, long: '7 days' },
+  { key: '4', label: '30D', days: 30, long: '30 days' },
+  { key: '5', label: '90D', days: 90, long: '90 days' },
 ];
-const MULTIPLIERS = [1, 2, 5, 10];
+const MULTIPLIERS = [1, 2, 5, 10, 25];
 
-function percentageChange(bars: readonly DollarBar[]): number | undefined {
-  if (bars.length < 2 || bars[0].open === 0) return undefined;
-  return ((bars.at(-1)!.close - bars[0].open) / bars[0].open) * 100;
+function initialView() {
+  const url = readViewFromUrl();
+  const provider = providerById(url.provider) ?? binance;
+  const instrument = url.symbol ? provider.fromSymbol(url.symbol) : provider.featured[0];
+  const windowDays = WINDOWS.some((item) => item.days === url.windowDays) ? Math.min(url.windowDays!, provider.maxHistoryDays) : 7;
+  const multiplier = MULTIPLIERS.includes(url.multiplier ?? 0) ? url.multiplier! : 1;
+  return { instrument, windowDays, multiplier };
 }
 
-function isoDate(time?: number): string {
-  return time ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(time) : '—';
-}
-
-function historyDurationLabel(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
-  const days = Math.floor(minutes / 1_440);
-  const hours = Math.floor((minutes % 1_440) / 60);
-  return days ? `${days}d${hours ? ` ${hours}h` : ''}` : `${hours}h`;
-}
-
-function priceText(price: number): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: price < 1 ? 4 : 2,
-    maximumFractionDigits: price < 1 ? 6 : 2,
-  }).format(price);
+function useResolvedTheme(choice: 'system' | 'ink' | 'paper'): ResolvedTheme {
+  const query = '(prefers-color-scheme: light)';
+  const [systemLight, setSystemLight] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media) return undefined;
+    const onChange = () => setSystemLight(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  const theme: ResolvedTheme = choice === 'system' ? (systemLight ? 'paper' : 'ink') : choice;
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ink' ? '#11100e' : '#efe9dc');
+  }, [theme]);
+  return theme;
 }
 
 export default function App() {
-  const [instrument, setInstrument] = useState<Instrument>(FEATURED_INSTRUMENTS[0]);
-  const [windowDays, setWindowDays] = useState(7);
-  const [multiplier, setMultiplier] = useState(1);
-  const [universe, setUniverse] = useState<Instrument[]>(FEATURED_INSTRUMENTS);
-  const [query, setQuery] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [candles, setCandles] = useState<MinuteCandle[]>([]);
-  const [unit, setUnit] = useState(0);
-  const [progress, setProgress] = useState({ loadedCandles: 0, receivedPages: 0, requestedPages: 0 });
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const abortRef = useRef<AbortController | undefined>(undefined);
+  const [initial] = useState(initialView);
+  const [instrument, setInstrument] = useState<Instrument>(initial.instrument);
+  const [windowDays, setWindowDays] = useState(initial.windowDays);
+  const [multiplier, setMultiplier] = useState(initial.multiplier);
+  const [settings, updateSettings, resetSettings] = useSettings();
+  const [recents, setRecents] = useState(readRecents);
+  const [panel, setPanel] = useState<'picker' | 'settings' | 'help' | undefined>();
+  const [hovered, setHovered] = useState<DollarBar>();
+  const [fullscreen, setFullscreen] = useState(false);
+  const chartRef = useRef<ChartHandle>(null);
+  const stageRef = useRef<HTMLElement>(null);
+
+  const provider = requireProvider(instrument.provider);
+  const theme = useResolvedTheme(settings.theme);
+  const palette = useMemo(() => chartPalette(theme, settings.candleStyle), [theme, settings.candleStyle]);
+  const providerSettings = useMemo(
+    () => ({ proxyTemplate: settings.proxyTemplate, twelveDataKey: settings.twelveDataKey }),
+    [settings.proxyTemplate, settings.twelveDataKey],
+  );
+  const data = useMarketData(provider, instrument, windowDays, providerSettings);
+
+  // Providers like Yahoo only reveal the currency once candles arrive.
+  const shown: Instrument = useMemo(() => ({ ...instrument, ...metaFor(instrument) }), [instrument, data.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unit = useMemo(() => peakMinuteNotional(data.candles), [data.candles]);
+  const threshold = unit * multiplier;
+  const closedBars = useMemo(() => (threshold > 0 ? volumeBars(data.candles, { threshold }) : []), [data.candles, threshold]);
+  const bars = useMemo(() => withLiveMinute(closedBars, data.liveMinute), [closedBars, data.liveMinute]);
+
+  const lastPrice = data.liveMinute?.close ?? data.candles.at(-1)?.close;
+  const firstPrice = data.candles[0]?.open;
+  const windowChange = lastPrice !== undefined && firstPrice ? ((lastPrice - firstPrice) / firstPrice) * 100 : undefined;
+  const decimals = useMemo(() => priceDecimals(data.candles.at(-1)?.close ?? instrument.lastPrice ?? 1), [data.candles, instrument.lastPrice]);
+  const windowInfo = WINDOWS.find((item) => item.days === windowDays) ?? WINDOWS[2];
+  const datasetKey = `${instrument.provider}:${instrument.symbol}:${windowDays}:${multiplier}`;
+
+  // Price tick direction, for a short flash.
+  const previousPrice = useRef<number | undefined>(undefined);
+  const [tick, setTick] = useState<{ dir: 'up' | 'down'; n: number }>();
+  useEffect(() => {
+    if (lastPrice !== undefined && previousPrice.current !== undefined && lastPrice !== previousPrice.current) {
+      setTick((current) => ({ dir: lastPrice > previousPrice.current! ? 'up' : 'down', n: (current?.n ?? 0) + 1 }));
+    }
+    previousPrice.current = lastPrice;
+  }, [lastPrice]);
+  useEffect(() => {
+    previousPrice.current = undefined;
+    setTick(undefined);
+    setHovered(undefined);
+  }, [datasetKey]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    listBinanceSymbols(controller.signal)
-      .then((symbols) => setUniverse(symbols.length ? symbols : FEATURED_INSTRUMENTS))
-      .catch(() => undefined);
-    return () => controller.abort();
+    writeViewToUrl({ provider: instrument.provider, symbol: instrument.symbol, windowDays, multiplier });
+  }, [instrument, windowDays, multiplier]);
+
+  useEffect(() => {
+    const price = lastPrice !== undefined ? `${formatPrice(lastPrice, decimals)} ` : '';
+    document.title = `${price}${pairLabel(shown)} · DollarBars`;
+  }, [lastPrice, decimals, shown]);
+
+  const pick = useCallback((next: Instrument) => {
+    const nextProvider = requireProvider(next.provider);
+    setInstrument(next);
+    setRecents(pushRecent(next));
+    setWindowDays((days) => Math.min(days, nextProvider.maxHistoryDays));
+    setPanel(undefined);
+  }, []);
+
+  const closePanel = useCallback(() => setPanel(undefined), []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    else stageRef.current?.requestFullscreen?.().catch(() => setFullscreen((value) => !value));
+  }, []);
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    abortRef.current?.abort();
-    abortRef.current = controller;
-    setIsLoading(true);
-    setError(undefined);
-    setProgress({ loadedCandles: 0, receivedPages: 0, requestedPages: 0 });
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (panel || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        setPanel('picker');
+      } else if (event.key === '?') setPanel('help');
+      else if (event.key === 'f' || event.key === 'F') chartRef.current?.fitAll();
+      else if (event.key === 'l' || event.key === 'L') chartRef.current?.goLatest();
+      else {
+        const choice = WINDOWS.find((item) => item.key === event.key);
+        if (choice && choice.days <= provider.maxHistoryDays) setWindowDays(choice.days);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panel, provider.maxHistoryDays]);
 
-    const endAt = Date.now();
-    loadMinuteHistory(instrument, {
-      startAt: endAt - (windowDays * DAY),
-      endAt,
-      signal: controller.signal,
-      onProgress: setProgress,
-    }).then((nextCandles) => {
-      if (controller.signal.aborted) return;
-      setCandles(nextCandles);
-      setUnit(peakMinuteNotional(nextCandles));
-    }).catch((reason: unknown) => {
-      if (controller.signal.aborted) return;
-      setError(reason instanceof Error ? reason.message : 'Unknown market-data failure.');
-      setCandles([]);
-      setUnit(0);
-    }).finally(() => {
-      if (!controller.signal.aborted) setIsLoading(false);
-    });
-
-    return () => controller.abort();
-  }, [instrument, windowDays]);
-
-  // Volume scale is a pure re-aggregation of data already in memory: changing it
-  // must never re-download history.
-  const bars = useMemo(
-    () => (unit > 0 ? volumeBars(candles, { threshold: unit * multiplier }) : []),
-    [candles, unit, multiplier],
-  );
-
-  const change = useMemo(() => percentageChange(bars), [bars]);
-  const target = unit * multiplier;
-  const forming = bars.at(-1)?.isComplete === false ? bars.at(-1) : undefined;
-  const filteredUniverse = useMemo(() => {
-    const normalized = query.trim().toUpperCase();
-    return (normalized ? universe.filter((candidate) => (
-      candidate.symbol.includes(normalized) || candidate.displaySymbol.includes(normalized) || candidate.name.toUpperCase().includes(normalized)
-    )) : universe).slice(0, 50);
-  }, [query, universe]);
-
-  const pickInstrument = (candidate: Instrument) => {
-    setInstrument(candidate);
-    setQuery('');
-    setMenuOpen(false);
-  };
+  const ready = data.phase === 'ready';
+  const noData = ready && data.candles.length === 0;
 
   return (
-    <main className="app-frame">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="DollarBars home">
-          <span className="brand-mark"><Layers3 size={18} /></span>
-          <span>DOLLAR<span>BARS</span></span>
-          <i>β</i>
+    <div className={`app${fullscreen ? ' is-full' : ''}`}>
+      <header className="masthead">
+        <a className="home" href={import.meta.env.BASE_URL} aria-label="DollarBars, start over">
+          <Wordmark />
         </a>
-        <div className="provider-chip"><span className="live-dot" />LIVE DATA <span className="provider-separator">·</span> BINANCE SPOT</div>
-        <nav className="header-actions" aria-label="Application links">
-          <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer"><Github size={16} /> GitHub</a>
-          <button type="button" className="icon-button" aria-label="Settings"><Settings2 size={18} /></button>
+
+        <button type="button" className="market-button" onClick={() => setPanel('picker')} aria-haspopup="dialog">
+          <span className="market-pair">{pairLabel(shown)}</span>
+          <span className="market-meta">{shown.name !== shown.base ? `${shown.name} · ` : ''}{provider.label}</span>
+          <span className="market-change" aria-hidden="true">Change <kbd>/</kbd></span>
+        </button>
+
+        <div className="quote" aria-live="off">
+          <span key={tick?.n ?? 0} className={`quote-price${tick ? ` flash-${tick.dir}` : ''}`}>{lastPrice !== undefined ? formatPrice(lastPrice, decimals) : '—'}</span>
+          <span className="quote-currency">{shown.quote}</span>
+          {windowChange !== undefined && (
+            <span className={`quote-change ${windowChange >= 0 ? 'up' : 'down'}`} title={`Change over the loaded ${windowInfo.long}`}>
+              {formatPercent(windowChange)} <span>{windowInfo.label}</span>
+            </span>
+          )}
+        </div>
+
+        <LivePill phase={data.phase} status={data.liveStatus} provider={provider} lastUpdate={data.lastUpdate} liveError={data.liveError} />
+
+        <nav className="tools" aria-label="App">
+          <button type="button" className="tool" onClick={() => setPanel('help')}>How to read it</button>
+          <button type="button" className="tool" onClick={() => setPanel('settings')}>Settings</button>
+          <a className="tool" href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">Source</a>
         </nav>
       </header>
 
-      <section className="market-header">
-        <div className="symbol-zone">
-          <div className="symbol-picker">
-            <button type="button" className="symbol-button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen}>
-              <span className="asset-orb">₿</span>
-              <span><b>{instrument.displaySymbol}</b><small>{instrument.name} · Spot</small></span>
-              <ChevronDown size={16} />
-            </button>
-            {menuOpen && (
-              <div className="symbol-menu">
-                <div className="symbol-search"><Search size={15} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Binance pairs" /></div>
-                <div className="symbol-results">
-                  {filteredUniverse.map((candidate) => (
-                    <button type="button" key={candidate.id} onClick={() => pickInstrument(candidate)} className={candidate.symbol === instrument.symbol ? 'active' : ''}>
-                      <span className="mini-coin">{candidate.symbol.slice(0, 1)}</span><span><b>{candidate.displaySymbol}</b><small>{candidate.name}</small></span><em>{candidate.category}</em>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+      <div className="controls" role="toolbar" aria-label="Chart controls">
+        <fieldset className="control">
+          <legend>History</legend>
+          <div className="segmented">
+            {WINDOWS.map((item) => {
+              const disabled = item.days > provider.maxHistoryDays;
+              return (
+                <button
+                  key={item.days}
+                  type="button"
+                  className={item.days === windowDays ? 'on' : ''}
+                  aria-pressed={item.days === windowDays}
+                  disabled={disabled}
+                  title={disabled ? `${provider.label} offers ${provider.maxHistoryDays} days of 1-minute history` : `Load the last ${item.long} (key ${item.key})`}
+                  onClick={() => setWindowDays(item.days)}
+                >{item.label}</button>
+              );
+            })}
           </div>
-          <div className="price-stack">
-            <strong>{bars.at(-1) ? priceText(bars.at(-1)!.close) : '—'}</strong>
-            <span>{instrument.quoteAsset}</span>
-            {change !== undefined && <em className={change >= 0 ? 'positive' : 'negative'}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</em>}
+        </fieldset>
+
+        <fieldset className="control">
+          <legend>Candle size</legend>
+          <div className="segmented">
+            {MULTIPLIERS.map((value) => (
+              <button key={value} type="button" className={value === multiplier ? 'on' : ''} aria-pressed={value === multiplier} onClick={() => setMultiplier(value)}>{value}×</button>
+            ))}
           </div>
-          <div className="market-details"><span>LAST COMPLETE</span><b>{isoDate(bars.filter((bar) => bar.isComplete).at(-1)?.endTime)}</b></div>
-        </div>
-        <div className="metric-strip">
-          <div><span>VOLUME UNIT</span><b>{unit ? formatNotional(unit, instrument.quoteAsset) : '—'}</b><small>peak 1m notional</small></div>
-          <div><span>ACTIVE SCALE</span><b>{multiplier}× UNIT</b><small>{target ? formatNotional(target, instrument.quoteAsset) : '—'} / bar</small></div>
-          <div><span>HISTORY LOADED</span><b>{historyDurationLabel(candles.length)}</b><small>{candles.length.toLocaleString('en-US')} source min · {progress.receivedPages || 0}/{progress.requestedPages || 0} REST pages</small></div>
-          <div><span>VOLUME BARS</span><b>{bars.length.toLocaleString()}</b><small>ordinal x-axis</small></div>
-        </div>
-      </section>
+        </fieldset>
 
-      <section className="control-deck" aria-label="Chart controls">
-        <div className="control-group timeframe-group">
-          {WINDOWS.map((window) => <button key={window.days} type="button" onClick={() => setWindowDays(window.days)} className={windowDays === window.days ? 'selected' : ''}>{window.label}</button>)}
-        </div>
-        <div className="control-divider" />
-        <div className="scale-control"><Layers3 size={16} /><span>VOLUME SCALE</span>{MULTIPLIERS.map((value) => <button key={value} type="button" className={value === multiplier ? 'selected' : ''} onClick={() => setMultiplier(value)}>{value}×</button>)}</div>
-        <div className="control-divider wide" />
-        <div className="x-axis-notice"><Sparkles size={15} /><span><b>X</b> IS VOLUME, NOT TIME</span><CircleHelp size={15} /></div>
-        <button type="button" className="maximize"><Maximize2 size={16} /><span>EXPAND</span></button>
-      </section>
+        <p className="control-readout">
+          {ready && threshold > 0
+            ? <>Each candle = <b>{formatNotional(threshold, shown.quote)}</b> traded · <b>{bars.length.toLocaleString('en-US')}</b> candles</>
+            : data.phase === 'loading' ? 'Building candles…' : ' '}
+        </p>
 
-      <section className="dashboard-grid">
-        <div className="main-chart-column">
-          <VolumeChart bars={bars} quoteAsset={instrument.quoteAsset} isLoading={isLoading} error={error} />
-          <div className="method-note"><Database size={16} /><p>Each source minute remains indivisible. The volume unit is the largest executed 1-minute {instrument.quoteAsset} notional in this loaded history; no intraminute path is fabricated to split a candle.</p></div>
+        <div className="control-actions">
+          <button type="button" className="tool" onClick={() => chartRef.current?.goLatest()} disabled={!bars.length} title="Key L">Latest</button>
+          <button type="button" className="tool" onClick={() => chartRef.current?.fitAll()} disabled={!bars.length} title="Key F">Fit all</button>
+          <button type="button" className="tool" onClick={toggleFullscreen}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
         </div>
-        <aside className="right-rail">
-          <section className="rail-card forming-card">
-            <div className="rail-title"><span><Radio size={15} /> LIVE BAR</span><b>{forming ? 'FORMING' : 'WAITING'}</b></div>
-            <div className="progress-value">{forming ? formatNotional(forming.quoteVolume, instrument.quoteAsset) : '—'}<span> / {target ? formatNotional(target, instrument.quoteAsset) : '—'}</span></div>
-            <div className="progress-track"><i style={{ width: `${Math.min(100, target ? ((forming?.quoteVolume ?? 0) / target) * 100 : 0)}%` }} /></div>
-            <div className="rail-pairs"><span><Clock3 size={14} /> {forming ? `${forming.minuteCount} source minutes` : 'Waiting for source minute'}</span><span>{forming ? `${Math.min(999, Math.round((forming.quoteVolume / target) * 100))}%` : '0%'}</span></div>
-          </section>
-          <section className="rail-card">
-            <div className="rail-title"><span><Activity size={15} /> LENS BEHAVIOR</span></div>
-            <div className="lens-copy"><b>High flow expands.</b><p>Liquid minutes form many candles, revealing microstructure.</p><b>Quiet time compresses.</b><p>Low-flow hours become few bars rather than empty horizontal space.</p></div>
-          </section>
-          <section className="rail-card source-card">
-            <div className="rail-title"><span><Zap size={15} /> DATA INTEGRITY</span><b className="verified">VERIFIED</b></div>
-            <div className="integrity-row"><span>Source resolution</span><b>1 minute OHLCV</b></div>
-            <div className="integrity-row"><span>Quote notional</span><b>Native turnover</b></div>
-            <div className="integrity-row"><span>History strategy</span><b>Paginated REST</b></div>
-          </section>
-        </aside>
-      </section>
-      <footer className="footer"><span>DollarBars is a market-structure visualization tool, not investment advice.</span><span>Data: Binance Spot · Quote volume: native executed turnover · <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">Source</a></span></footer>
-    </main>
+      </div>
+
+      <main className="workspace">
+        <section className="stage" ref={stageRef} aria-label={`Volume candles for ${pairLabel(shown)}`}>
+          <div className="stage-label" aria-hidden="true">
+            <span>Price</span>
+            <span className="stage-axis-note">Each candle = equal money traded. Bottom axis: when it started.</span>
+          </div>
+          <VolumeChart
+            ref={chartRef}
+            bars={bars}
+            datasetKey={datasetKey}
+            decimals={decimals}
+            timeZone={settings.timeZone}
+            palette={palette}
+            showDuration={settings.showDuration}
+            onHover={setHovered}
+          />
+          {settings.showDuration && ready && bars.length > 0 && <span className="duration-label">Time per candle</span>}
+          {data.phase === 'loading' && <LoadingOverlay instrument={shown} provider={provider} progress={data.progress} rateWait={data.rateWait} onCancel={data.cancel} />}
+          {data.phase === 'error' && data.error && (
+            <ErrorOverlay error={data.error} provider={provider} instrument={shown} onRetry={data.retry} onPick={() => setPanel('picker')} onSettings={() => setPanel('settings')} />
+          )}
+          {noData && (
+            <EmptyOverlay
+              windowLabel={windowInfo.long}
+              canExtend={windowDays < provider.maxHistoryDays}
+              onExtend={() => setWindowDays(WINDOWS.find((item) => item.days > windowDays && item.days <= provider.maxHistoryDays)?.days ?? windowDays)}
+            />
+          )}
+        </section>
+
+        <SidePanel
+          ready={ready && !noData}
+          bars={bars}
+          hovered={hovered}
+          candles={data.candles}
+          threshold={threshold}
+          unit={unit}
+          multiplier={multiplier}
+          instrument={shown}
+          provider={provider}
+          decimals={decimals}
+          timeZone={settings.timeZone}
+        />
+      </main>
+
+      <footer className="colophon">
+        <span>Built from {provider.quoteVolume === 'native' ? 'exchange-reported turnover' : 'volume × price estimates'} of 1-minute candles. Not investment advice.</span>
+        <span>{provider.label} public data · Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noreferrer">TradingView Lightweight Charts</a></span>
+      </footer>
+
+      {panel === 'picker' && (
+        <InstrumentPicker current={instrument} settings={providerSettings} recents={recents} onPick={pick} onClose={closePanel} onOpenSettings={() => setPanel('settings')} />
+      )}
+      {panel === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={closePanel} />}
+      {panel === 'help' && <HelpDialog onClose={closePanel} />}
+    </div>
   );
 }

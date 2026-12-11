@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { peakMinuteNotional, volumeBars } from './volumeBars';
+import { peakMinuteNotional, volumeBars, withLiveMinute } from './volumeBars';
 import type { MinuteCandle } from './types';
 
 const minute = (offset: number, quoteVolume: number, partial: Partial<MinuteCandle> = {}): MinuteCandle => ({
@@ -81,5 +81,29 @@ describe('volumeBars', () => {
   it('rejects unordered input instead of silently corrupting OHLC boundaries', () => {
     expect(() => volumeBars([minute(1, 1_000), minute(0, 1_000)], { threshold: 1_000 }))
       .toThrow('ordered from oldest to newest');
+  });
+});
+
+describe('withLiveMinute', () => {
+  const minute = (time: number, quoteVolume: number, close = 1) => ({ time, open: 1, high: Math.max(1, close), low: Math.min(1, close), close, baseVolume: quoteVolume, quoteVolume });
+
+  it('fills the forming bar without closing it', () => {
+    const closed = [minute(0, 40), minute(60_000, 40)];
+    const bars = volumeBars(closed, { threshold: 100 });
+    const live = withLiveMinute(bars, minute(120_000, 90, 2));
+    expect(live).toHaveLength(1);
+    expect(live[0]).toMatchObject({ quoteVolume: 170, isComplete: false, isProvisional: true, close: 2, high: 2, minuteCount: 3 });
+  });
+
+  it('starts a new provisional bar after a complete one', () => {
+    const bars = volumeBars([minute(0, 100)], { threshold: 100 });
+    const live = withLiveMinute(bars, minute(60_000, 5));
+    expect(live).toHaveLength(2);
+    expect(live[1]).toMatchObject({ bucket: 2, isProvisional: true, quoteVolume: 5 });
+  });
+
+  it('ignores a live minute the bars already contain', () => {
+    const bars = volumeBars([minute(0, 40)], { threshold: 100 });
+    expect(withLiveMinute(bars, minute(0, 50))).toBe(bars);
   });
 });

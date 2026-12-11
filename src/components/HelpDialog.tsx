@@ -1,0 +1,50 @@
+import { useEffect } from 'react';
+import { LogoMark } from './Logo';
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <article className="help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <header className="drawer-head">
+          <h2 id="help-title">Reading the chart</h2>
+          <button type="button" className="icon-text" onClick={onClose}>Close <kbd>Esc</kbd></button>
+        </header>
+        <div className="help-figure"><LogoMark size={44} /><p>Same money, different amounts of time.</p></div>
+        <p>
+          Every candle here holds the <strong>same amount of traded money</strong>, not the same amount of time.
+          When trading is frantic, a few minutes fill a candle and the chart stretches out so you can see the detail.
+          When the market is quiet, hours collapse into a single candle.
+        </p>
+        <p>
+          The bottom axis shows when each candle <em>started</em>. Gaps between those times are uneven on purpose.
+          The strip under the chart shows how long each candle took to fill; amber marks the fast ones.
+        </p>
+        <h3>Candle size</h3>
+        <p>
+          <strong>1×</strong> is the busiest single minute in the loaded history, so no minute ever has to be split.
+          2×, 5× and 10× make each candle hold that much more, for a calmer, longer view.
+        </p>
+        <h3>Live updates</h3>
+        <p>
+          The last candle keeps filling as trades arrive. Its dashed outline in the side panel means the current minute
+          is still trading and may change. Binance streams; other sources refresh every few seconds.
+        </p>
+        <h3>Keyboard</h3>
+        <dl className="keys">
+          <dt><kbd>/</kbd></dt><dd>Choose a market</dd>
+          <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>History window</dd>
+          <dt><kbd>F</kbd></dt><dd>Fit the whole history</dd>
+          <dt><kbd>L</kbd></dt><dd>Jump to the latest candles</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close any panel</dd>
+        </dl>
+        <p className="help-small">Not investment advice. Source code on <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">GitHub</a>.</p>
+      </article>
+    </div>
+  );
+}

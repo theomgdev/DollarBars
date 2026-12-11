@@ -85,19 +85,46 @@ export function volumeBars(
   return bars;
 }
 
-export function formatNotional(value: number, currency = 'USDT'): string {
-  if (!Number.isFinite(value)) return '—';
-  const absolute = Math.abs(value);
-  const suffix = absolute >= 1_000_000_000 ? 'B' : absolute >= 1_000_000 ? 'M' : absolute >= 1_000 ? 'K' : '';
-  const divisor = suffix === 'B' ? 1_000_000_000 : suffix === 'M' ? 1_000_000 : suffix === 'K' ? 1_000 : 1;
-  const digits = absolute / divisor >= 100 ? 0 : absolute / divisor >= 10 ? 1 : 2;
-  return `${currency === 'USDT' ? '$' : `${currency} `}${(value / divisor).toLocaleString(undefined, { maximumFractionDigits: digits })}${suffix}`;
-}
-
-export function formatDuration(durationMs: number): string {
-  const totalMinutes = Math.max(0, Math.floor(durationMs / 60_000));
-  if (totalMinutes < 60) return `${totalMinutes || 1}m`;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+/**
+ * Folds the still-trading current minute into the forming bar without closing it.
+ * The minute is provisional: it may grow until it closes, so it never decides a
+ * bar boundary. If the bar is past its target, it shows as "closes when this
+ * minute ends" instead of being split.
+ */
+export function withLiveMinute(bars: readonly DollarBar[], live: MinuteCandle | undefined): DollarBar[] {
+  if (!live) return bars as DollarBar[];
+  const last = bars.at(-1);
+  if (last && last.endTime >= live.time) return bars as DollarBar[];
+  if (last && !last.isComplete) {
+    const merged: DollarBar = {
+      ...last,
+      endTime: live.time,
+      high: Math.max(last.high, live.high),
+      low: Math.min(last.low, live.low),
+      close: live.close,
+      baseVolume: last.baseVolume + live.baseVolume,
+      quoteVolume: last.quoteVolume + live.quoteVolume,
+      minuteCount: last.minuteCount + 1,
+      durationMs: live.time - last.startTime + 60_000,
+      isProvisional: true,
+    };
+    return [...bars.slice(0, -1), merged];
+  }
+  const id = bars.length;
+  return [...bars, {
+    id,
+    bucket: id + 1,
+    startTime: live.time,
+    endTime: live.time,
+    open: live.open,
+    high: live.high,
+    low: live.low,
+    close: live.close,
+    baseVolume: live.baseVolume,
+    quoteVolume: live.quoteVolume,
+    minuteCount: 1,
+    durationMs: 60_000,
+    isComplete: false,
+    isProvisional: true,
+  }];
 }
