@@ -49,7 +49,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
   const decimals = useMemo(() => priceDecimals(data.candles.at(-1)?.close ?? instrument.lastPrice ?? 1), [data.candles, instrument.lastPrice]);
   const datasetKey = `${instrument.provider}:${instrument.symbol}:${windowDays}:${multiplier}`;
 
-  const extras = useChartExtras({ paneId: view.id, instrument: shown, bars, closedBars, decimals, palette, active });
+  const extras = useChartExtras({ paneId: view.id, instrument: shown, bars, closedBars, decimals, lastPrice, palette, active });
   const indicators: ComputedIndicator[] = useMemo(() => [...builtIn, ...extras.studies], [builtIn, extras.studies]);
 
   useEffect(() => setHovered(undefined), [datasetKey]);

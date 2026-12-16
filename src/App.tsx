@@ -23,6 +23,9 @@ import {
 } from './state/workspace';
 import { addToWatchlist } from './state/watchlist';
 import { setPriceSettings } from './data/priceHub';
+import { startPaperEngine, usePaperFeed } from './state/paper';
+import { startBotEngine } from './state/bots';
+import { Toasts } from './components/Toasts';
 import './styles/app.css';
 import './styles/shell.css';
 
@@ -53,6 +56,8 @@ export default function App() {
     [settings.proxyTemplate, settings.twelveDataKey],
   );
   useEffect(() => setPriceSettings(providerSettings), [providerSettings]);
+  useEffect(() => { startPaperEngine(); startBotEngine(); }, []);
+  usePaperFeed();
   const compact = panes.length > 1;
   const visibleIndicators = settings.indicators.filter((item) => item.visible).length;
 
@@ -301,6 +306,7 @@ export default function App() {
           onAddMarket={() => setPanel('watch-add')}
         />
       </main>
+      <Toasts />
 
       <footer className="colophon">
         <span>Built from {provider.quoteVolume === 'native' ? 'exchange-reported turnover' : 'volume × price estimates'} of 1-minute candles. Runs entirely in your browser. Not investment advice.</span>

@@ -105,3 +105,12 @@ export function formatIndicatorValue(value: number | undefined, format: 'price' 
   if (format === 'compact') return compactNumber.format(value);
   return formatPrice(value, format === 'fixed' ? 2 : decimals);
 }
+
+/** Account money: exact to the cent below a million ($10,234.56), compact above. */
+export function formatMoney(value: number, signed = false): string {
+  if (!Number.isFinite(value)) return '—';
+  const sign = value < 0 ? '−' : signed ? '+' : '';
+  const absolute = Math.abs(value);
+  if (absolute >= 1e6) return `${sign}${formatNotional(absolute)}`;
+  return `${sign}$${absolute.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

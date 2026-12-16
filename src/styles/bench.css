@@ -126,3 +126,49 @@ table.trades .num { text-align: right; font-family: var(--mono); }
   .report-grid { grid-template-columns: 1fr; }
   .report-setup { border-right: 0; border-bottom: 1px solid var(--rule); }
 }
+
+/* Orders & positions, journal */
+.orders, .journal { padding: 8px 12px 14px; }
+.orders-bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+.orders-sum { display: flex; gap: 18px; margin: 0; flex-wrap: wrap; }
+.orders-sum dt { font: 600 0.62rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+.orders-sum dd { margin: 0; font: 500 0.92rem var(--mono); }
+.bench-note.pad { padding: 8px 2px; }
+.link-cell { border: 0; background: none; padding: 0; color: var(--ink); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.link-cell small { color: var(--ink-3); }
+.account-form { max-width: 520px; }
+.account-form h4 { margin: 14px 0 6px; font: 600 0.68rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+.account-form .cost-grid { grid-template-columns: repeat(3, 1fr); }
+.reset-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reset-row input { width: 120px; padding: 4px 6px; background: var(--sunk); border: 1px solid var(--rule-strong); color: var(--ink); font: 0.82rem var(--mono); }
+
+.journal.empty { max-width: 620px; padding: 16px; color: var(--ink-2); }
+.journal-top { display: grid; gap: 10px; margin-bottom: 12px; }
+@media (min-width: 1100px) { .journal-top { grid-template-columns: auto minmax(0, 1fr) 320px; align-items: start; } }
+.insights { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.insights li { padding: 6px 10px; border-left: 2px solid var(--rule-strong); font-size: 0.84rem; color: var(--ink-2); background: var(--raised); }
+.insights li.good { border-left-color: var(--up); }
+.insights li.bad { border-left-color: var(--down); }
+.mood-table { font-size: 0.78rem; }
+.jlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.jrow { border-bottom: 1px solid var(--rule); }
+.jrow-head { display: grid; grid-template-columns: 48px 100px 150px 52px 90px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 6px 4px; border: 0; background: none; text-align: left; color: var(--ink); font-size: 0.8rem; cursor: pointer; }
+.jrow-head:hover { background: var(--raised); }
+.jrow-head .num { text-align: right; font-family: var(--mono); }
+.jsym { font-weight: 600; }
+.jtime, .jheld { color: var(--ink-3); font-family: var(--mono); font-size: 0.74rem; }
+.jtags { display: flex; gap: 6px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.jtags em { font-style: normal; font-size: 0.7rem; padding: 1px 6px; border: 1px solid var(--rule-strong); border-radius: 999px; color: var(--ink-2); }
+.jtags em.warn { border-color: var(--warn); color: var(--warn); }
+.jnote { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
+.jrow-body { display: grid; gap: 8px; padding: 4px 8px 12px 62px; max-width: 760px; }
+.jfield { display: grid; gap: 4px; }
+.jfield > span { font-size: 0.74rem; color: var(--ink-3); }
+.jfield textarea { width: 100%; padding: 6px 8px; background: var(--sunk); border: 1px solid var(--rule-strong); color: var(--ink); font: 0.84rem var(--sans); border-radius: var(--radius); }
+@media (max-width: 860px) {
+  .jrow-head { grid-template-columns: 44px 1fr 70px; }
+  .jrow-head .jtime, .jrow-head .jheld, .jrow-head .jtags { display: none; }
+  .jrow-body { padding-left: 8px; }
+}
+.bot-strip { list-style: none; margin: 0; padding: 4px 12px; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; font-size: 0.78rem; color: var(--ink-2); background: var(--accent-soft); }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--up); margin-right: 4px; }

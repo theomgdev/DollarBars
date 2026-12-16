@@ -6,6 +6,8 @@ import '../styles/bench.css';
 
 const ScriptEditor = lazy(() => import('./bench/ScriptEditor'));
 const StrategyReport = lazy(() => import('./bench/StrategyReport'));
+const Orders = lazy(() => import('./bench/Orders'));
+const Journal = lazy(() => import('./bench/Journal'));
 
 const TABS: Array<{ id: DrawerTab; label: string; icon: IconName }> = [
   { id: 'editor', label: 'Script editor', icon: 'editor' },
@@ -47,7 +49,8 @@ export default function Drawer() {
         <Suspense fallback={<p className="dock-empty">Loading…</p>}>
           {tab === 'editor' && <ScriptEditor />}
           {tab === 'tester' && <StrategyReport />}
-          {(tab === 'orders' || tab === 'journal') && <p className="dock-empty">Coming in this build.</p>}
+          {tab === 'orders' && <Orders />}
+          {tab === 'journal' && <Journal />}
         </Suspense>
       </div>
     </section>

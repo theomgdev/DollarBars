@@ -5,6 +5,7 @@ import type { ChartMarker, ChartPriceLine, ChartPrimitive } from '../components/
 import type { ChartPalette } from '../components/theme';
 import { useScriptStudies } from './useScriptStudies';
 import { useStrategyMarks } from './useStrategyMarks';
+import { onPaperLineDrag, usePaperLayer } from './usePaperLayer';
 import { scripts } from '../state/scripts';
 import { workspace } from '../state/workspace';
 
@@ -14,6 +15,7 @@ export interface ExtrasInput {
   bars: DollarBar[];
   closedBars: DollarBar[];
   decimals: number;
+  lastPrice?: number;
   palette: ChartPalette;
   active: boolean;
 }
@@ -36,11 +38,12 @@ export interface ChartExtras {
 export function useChartExtras(input: ExtrasInput): ChartExtras {
   const studies = useScriptStudies(input.paneId, input.instrument, input.bars);
   const strategyMarks = useStrategyMarks(input.instrument, input.palette);
+  const paperLayer = usePaperLayer(input.instrument, input.palette, input.lastPrice);
 
   return useMemo(() => ({
     studies: studies.computed,
-    markers: [...studies.markers, ...strategyMarks],
-    priceLines: [],
+    markers: [...studies.markers, ...strategyMarks, ...paperLayer.markers],
+    priceLines: paperLayer.lines,
     primitives: [],
     overlay: null,
     ownsStudy: studies.owns,
@@ -50,6 +53,8 @@ export function useChartExtras(input: ExtrasInput): ChartExtras {
       scripts.patch({ openId: ref.scriptId });
       workspace.patch({ drawerOpen: true, drawerTab: 'editor' });
     },
-    onPriceLineDrag: () => undefined,
-  }), [studies, strategyMarks]);
+    onPriceLineDrag: (id: string, price: number) => {
+      onPaperLineDrag(id, price);
+    },
+  }), [studies, strategyMarks, paperLayer]);
 }

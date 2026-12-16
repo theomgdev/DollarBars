@@ -7,6 +7,8 @@ import { useStore } from '../../state/store';
 import { activePaneView, runtimes, workspace } from '../../state/workspace';
 import { Icon } from '../Icon';
 import { EquityChart } from './EquityChart';
+import { bots, startBot, stopBot } from '../../state/bots';
+import { tradable } from '../../trade/paper';
 import { InputsForm } from './InputsForm';
 
 type View = 'overview' | 'trades' | 'allocation' | 'log';
@@ -69,6 +71,7 @@ export default function StrategyReport() {
   const rts = useStore(runtimes);
   const ws = useStore(workspace);
   const [view, setView] = useState<View>('overview');
+  const running = useStore(bots).list;
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 30_000);
@@ -117,11 +120,29 @@ export default function StrategyReport() {
         <button type="button" className="button small" onClick={start} disabled={busy || !runtime}><Icon name="play" /> {busy ? 'Testing…' : result ? 'Run again' : 'Run test'}</button>
         <button type="button" className="button ghost small" onClick={() => { scripts.patch({ openId: selectedId }); workspace.patch({ drawerTab: 'editor' }); }}><Icon name="editor" /> Edit</button>
         <span className="report-scope">{scope}</span>
+        {selected && runtime && (() => {
+          const live = running.find((bot) => bot.scriptId === selectedId && bot.key === `${runtime.instrument.provider}:${runtime.instrument.symbol}`);
+          if (live) return <button type="button" className="button ghost small" onClick={() => stopBot(live.id)} title={live.status}><Icon name="stop" /> Stop paper trading</button>;
+          const multiMarket = Boolean(meta?.universe.length);
+          const blocked = multiMarket ? 'Strategies that trade several markets can only be tested for now.' : !tradable(runtime.instrument) ? 'Paper trading needs a market priced in dollars.' : undefined;
+          return (
+            <button type="button" className="button ghost small" disabled={Boolean(blocked)} title={blocked ?? `Let ${selected.name} trade ${runtime.instrument.symbol} on your paper account as candles close`} onClick={() => startBot(selected.id, selected.name, runtime.instrument, inputs)}>
+              <Icon name="orders" /> Trade on paper
+            </button>
+          );
+        })()}
         <label className="toggle">
           <input type="checkbox" checked={state.showTrades} onChange={(event) => scripts.patch({ showTrades: event.target.checked })} /> Trades on chart
         </label>
       </div>
 
+      {running.length > 0 && (
+        <ul className="bot-strip">
+          {running.map((bot) => (
+            <li key={bot.id}><span className="live-dot" aria-hidden /> <strong>{bot.name}</strong> on {bot.instrument.symbol}: {bot.status} <button type="button" className="text-button" onClick={() => stopBot(bot.id)}>Stop</button></li>
+          ))}
+        </ul>
+      )}
       <div className="report-grid">
         <section className="report-setup" aria-label="Test settings">
           <h4>Costs and fills</h4>
