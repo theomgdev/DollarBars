@@ -25,6 +25,7 @@ import { addToWatchlist } from './state/watchlist';
 import { setPriceSettings } from './data/priceHub';
 import { startPaperEngine, usePaperFeed } from './state/paper';
 import { startBotEngine } from './state/bots';
+import { startAlertEngine, useAlertFeed } from './state/alerts';
 import { Toasts } from './components/Toasts';
 import './styles/app.css';
 import './styles/shell.css';
@@ -56,8 +57,9 @@ export default function App() {
     [settings.proxyTemplate, settings.twelveDataKey],
   );
   useEffect(() => setPriceSettings(providerSettings), [providerSettings]);
-  useEffect(() => { startPaperEngine(); startBotEngine(); }, []);
+  useEffect(() => { startPaperEngine(); startBotEngine(); startAlertEngine(); }, []);
   usePaperFeed();
+  useAlertFeed();
   const compact = panes.length > 1;
   const visibleIndicators = settings.indicators.filter((item) => item.visible).length;
 

@@ -25,7 +25,7 @@ const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: strin
 ];
 
 /** Tabs whose panels are finished; the rest stay off the rail until they are. */
-const READY = new Set<DockTab>(['watchlist', 'trade', 'details']);
+const READY = new Set<DockTab>(['watchlist', 'trade', 'details', 'alerts', 'objects']);
 const VISIBLE_TABS = DOCK_TABS.filter((item) => READY.has(item.id));
 
 interface DockProps {

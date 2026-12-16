@@ -6,6 +6,12 @@ import { studyWorker, toScriptBars } from '../script/client';
 import type { ScriptError, ScriptMeta, SeriesOutput } from '../script/types';
 import { findScript, libraryOf, scripts, studyResults, type StudyRef } from '../state/scripts';
 import { useStore } from '../state/store';
+import { announce } from '../state/alerts';
+import { quoteKey } from '../data/priceHub';
+import { pairLabel } from '../domain/format';
+
+/** Alerts a script raised, per pane and study, so each one rings once. */
+const heard = new Map<string, Set<string>>();
 
 interface Result {
   meta: ScriptMeta;
@@ -79,6 +85,22 @@ export function useScriptStudies(paneId: string, instrument: Instrument, bars: D
           : { meta: response.meta, output: response.outputs[0] };
       }
       if (cancelled) return;
+      // ctx.alert() on the newest candles rings like any other alert; what was already there on load stays quiet.
+      for (const [studyUid, value] of Object.entries(next)) {
+        if ('error' in value) continue;
+        const id = `${paneId}:${studyUid}`;
+        const first = !heard.has(id);
+        const seen = heard.get(id) ?? new Set<string>();
+        heard.set(id, seen);
+        for (const alert of value.output.alerts ?? []) {
+          const tag = `${alert.time}:${alert.message}`;
+          if (seen.has(tag)) continue;
+          seen.add(tag);
+          if (!first && alert.index >= current.length - 3) {
+            announce({ key: quoteKey(instrument), label: value.meta.name, text: `${value.meta.name} on ${pairLabel(instrument)}: ${alert.message}`, time: Date.now() });
+          }
+        }
+      }
       setResults(next);
       studyResults.set((all) => {
         const copy = { ...all };

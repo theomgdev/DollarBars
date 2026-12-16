@@ -8,6 +8,35 @@ import { useStrategyMarks } from './useStrategyMarks';
 import { onPaperLineDrag, usePaperLayer } from './usePaperLayer';
 import { scripts } from '../state/scripts';
 import { workspace } from '../state/workspace';
+import { useDrawings } from './useDrawings';
+import { alerts, updateAlert } from '../state/alerts';
+import { useStore } from '../state/store';
+import { quoteKey } from '../data/priceHub';
+
+const ALERT_COLOR = '#b48ee8';
+
+/** Live price alerts as draggable lines, and past firings as small marks on their candle. */
+function useAlertLayer(instrument: Instrument) {
+  const state = useStore(alerts);
+  const key = quoteKey(instrument);
+  return useMemo(() => {
+    const lines: ChartPriceLine[] = state.alerts
+      .filter((alert) => alert.key === key && alert.status === 'active' && alert.price !== undefined && alert.condition !== 'line' && alert.condition !== 'fast')
+      .map((alert) => ({
+        id: `alert:${alert.id}`,
+        price: alert.price!,
+        color: ALERT_COLOR,
+        title: alert.condition === 'above' ? 'Alert ↑' : alert.condition === 'below' ? 'Alert ↓' : 'Alert',
+        style: 'dotted' as const,
+        draggable: true,
+      }));
+    const markers: ChartMarker[] = state.log
+      .filter((event) => event.key === key)
+      .slice(-60)
+      .map((event) => ({ id: `alert:evt:${event.id}`, time: event.time, position: 'aboveBar' as const, shape: 'square' as const, color: ALERT_COLOR, size: 0.5 }));
+    return { lines, markers };
+  }, [state.alerts, state.log, key]);
+}
 
 export interface ExtrasInput {
   paneId: string;
@@ -39,13 +68,15 @@ export function useChartExtras(input: ExtrasInput): ChartExtras {
   const studies = useScriptStudies(input.paneId, input.instrument, input.bars);
   const strategyMarks = useStrategyMarks(input.instrument, input.palette);
   const paperLayer = usePaperLayer(input.instrument, input.palette, input.lastPrice);
+  const drawLayer = useDrawings(input.instrument, input.bars, input.palette, input.decimals, input.active);
+  const alertLayer = useAlertLayer(input.instrument);
 
   return useMemo(() => ({
     studies: studies.computed,
-    markers: [...studies.markers, ...strategyMarks, ...paperLayer.markers],
-    priceLines: paperLayer.lines,
-    primitives: [],
-    overlay: null,
+    markers: [...studies.markers, ...strategyMarks, ...paperLayer.markers, ...alertLayer.markers],
+    priceLines: [...paperLayer.lines, ...alertLayer.lines],
+    primitives: drawLayer.primitives,
+    overlay: drawLayer.overlay,
     ownsStudy: studies.owns,
     onStudyClick: (studyUid: string) => {
       const ref = scripts.get().studies.find((item) => item.uid === studyUid);
@@ -54,7 +85,8 @@ export function useChartExtras(input: ExtrasInput): ChartExtras {
       workspace.patch({ drawerOpen: true, drawerTab: 'editor' });
     },
     onPriceLineDrag: (id: string, price: number) => {
-      onPaperLineDrag(id, price);
+      if (id.startsWith('alert:')) updateAlert(id.slice('alert:'.length), { price });
+      else onPaperLineDrag(id, price);
     },
-  }), [studies, strategyMarks, paperLayer]);
+  }), [studies, strategyMarks, paperLayer, drawLayer, alertLayer]);
 }

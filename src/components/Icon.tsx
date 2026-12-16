@@ -35,6 +35,11 @@ const PATHS: Record<string, string> = {
   magnet: 'M4 3v5a4 4 0 0 0 8 0V3M4 5.5h2.5M9.5 5.5H12',
   layout: 'M2.5 3h11v10h-11zM8 3v10',
   search: 'M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3l3.2 3.2',
+  avwap: 'M2.5 12.5c2.5-.5 3.5-5.5 6-5.5s3 2 5-3.5M2.5 12.5h.01',
+  undo: 'M5.5 4L3 6.5 5.5 9M3 6.5h6.5a3.5 3.5 0 0 1 0 7H7',
+  redo: 'M10.5 4L13 6.5 10.5 9M13 6.5H6.5a3.5 3.5 0 0 0 0 7H9',
+  pin: 'M6 2.5h4l-.5 4 2 2v1h-7v-1l2-2zM8 9.5v4',
+  pencil: 'M3 13l.7-2.8L10.5 3.4l2.1 2.1-6.8 6.8zM9.5 4.4l2.1 2.1',
 };
 
 export type IconName = keyof typeof PATHS;
