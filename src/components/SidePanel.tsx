@@ -58,15 +58,15 @@ export function SidePanel({ ready, bars, hovered, candles, threshold, unit, mult
 
   if (!ready) {
     return (
-      <aside className="side-panel" aria-label="Candle details">
+      <div className="side-panel" aria-label="Candle details">
         <section className="panel-block"><h3>Candle filling now</h3><p className="panel-quiet skeleton-line" /></section>
         <section className="panel-block"><h3>Candle details</h3><p className="panel-quiet skeleton-line" /><p className="panel-quiet skeleton-line short" /></section>
-      </aside>
+      </div>
     );
   }
 
   return (
-    <aside className="side-panel" aria-label="Candle details">
+    <div className="side-panel" aria-label="Candle details">
       <FormingBar bar={last} threshold={threshold} currency={currency} timeZone={timeZone} />
 
       <section className="panel-block">
@@ -98,6 +98,6 @@ export function SidePanel({ ready, bars, hovered, candles, threshold, unit, mult
         {estimated && <p className="panel-hint">{provider.label} reports shares or coins, not money, so turnover is estimated as volume × average price.</p>}
         {provider.delayNote && <p className="panel-hint">{provider.delayNote}</p>}
       </section>
-    </aside>
+    </div>
   );
 }

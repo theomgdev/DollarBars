@@ -1,6 +1,7 @@
 import type { HistoryProgress, Instrument, MinuteCandle } from '../domain/types';
 import { abortError, isAbort, MarketError } from './http';
 import { floorMinute, MINUTE, type Provider, type ProviderContext } from './providers/types';
+import { clearHistoryDb, readHistory, writeHistorySoon } from './candleDb';
 
 /**
  * Session cache of closed 1-minute candles per instrument. A window change only
@@ -22,6 +23,29 @@ export function cacheKey(inst: Pick<Instrument, 'provider' | 'symbol'>): string 
 
 export function clearHistoryCache(): void {
   cache.clear();
+  void clearHistoryDb();
+}
+
+/** Longest history kept per market; older minutes are dropped from memory and disk. */
+const KEEP = 92 * 24 * 60 * MINUTE;
+
+function persist(key: string, entry: CacheEntry): void {
+  writeHistorySoon(key, entry.coveredFrom, entry.coveredTo, () => entry.candles);
+}
+
+/** Memory first, then the copy saved on this device by an earlier visit. */
+async function cachedEntry(key: string, persistent: boolean): Promise<CacheEntry | undefined> {
+  const memory = cache.get(key);
+  if (memory || !persistent) return memory;
+  const stored = await readHistory(key).catch(() => undefined);
+  if (!stored || !stored.candles.length) return undefined;
+  const entry: CacheEntry = { ...stored, touched: Date.now() };
+  // Another load may have filled memory while the disk read ran.
+  const raced = cache.get(key);
+  if (raced) return raced;
+  cache.set(key, entry);
+  evict();
+  return entry;
 }
 
 function evict(): void {
@@ -74,6 +98,8 @@ export interface LoadOptions {
   /** Called with seconds to wait when the venue rate-limits a page. */
   onRateWait?: (seconds: number) => void;
   now?: number;
+  /** Read and write the on-device copy (off in tests). */
+  persistent?: boolean;
 }
 
 /** Closed 1-minute candles for [from, to], newest closed minute last. */
@@ -93,7 +119,9 @@ export async function loadHistory(
   if (end < start) return [];
 
   const key = cacheKey(inst);
-  const entry = cache.get(key);
+  const persistent = options.persistent ?? typeof indexedDB !== 'undefined';
+  const entry = await cachedEntry(key, persistent);
+  if (signal?.aborted) throw abortError();
   const todo = pages(missingSegments(entry, start, end), provider.pageMinutes(inst));
   const startedAt = Date.now();
   const expectedCandles = Math.round((end - start) / MINUTE) + 1;
@@ -136,14 +164,17 @@ export async function loadHistory(
   await Promise.all(Array.from({ length: Math.min(provider.concurrency, Math.max(1, todo.length)) }, worker));
 
   const fresh = results.flat().filter((candle) => candle.time <= end);
-  const merged = mergeCandles(entry?.candles ?? [], fresh);
-  cache.set(key, {
-    coveredFrom: Math.min(entry?.coveredFrom ?? start, start),
-    coveredTo: Math.max(entry?.coveredTo ?? end, end),
-    candles: merged,
-    touched: Date.now(),
-  });
+  let merged = mergeCandles(entry?.candles ?? [], fresh);
+  let coveredFrom = Math.min(entry?.coveredFrom ?? start, start);
+  const coveredTo = Math.max(entry?.coveredTo ?? end, end);
+  if (coveredTo - coveredFrom > KEEP) {
+    coveredFrom = coveredTo - KEEP;
+    merged = merged.filter((candle) => candle.time >= coveredFrom);
+  }
+  const saved: CacheEntry = { coveredFrom, coveredTo, candles: merged, touched: Date.now() };
+  cache.set(key, saved);
   evict();
+  if (persistent && todo.length) persist(key, saved);
   return merged.filter((candle) => candle.time >= start && candle.time <= end);
 }
 
@@ -157,4 +188,10 @@ export function rememberClosedMinute(inst: Pick<Instrument, 'provider' | 'symbol
   else if (!last || candle.time > last.time) entry.candles.push(candle);
   entry.coveredTo = Math.max(entry.coveredTo, candle.time);
   entry.touched = Date.now();
+  if (typeof indexedDB !== 'undefined') writeHistorySoon(cacheKey(inst), entry.coveredFrom, entry.coveredTo, () => entry.candles, 20_000);
+}
+
+/** Closed minutes already downloaded for a market this visit (no network), newest last. */
+export function peekHistory(inst: Pick<Instrument, 'provider' | 'symbol'>): MinuteCandle[] {
+  return cache.get(cacheKey(inst))?.candles ?? [];
 }

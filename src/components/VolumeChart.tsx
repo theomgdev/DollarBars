@@ -3,12 +3,15 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
   LineStyle,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type PriceFormat,
   type Time,
 } from 'lightweight-charts';
@@ -17,15 +20,23 @@ import type { ComputedIndicator, OutputDef } from '../domain/indicators';
 import { dayKey, formatClock, formatDateTime, formatDay, formatIndicatorValue, formatPrice, type TimeZoneMode } from '../domain/format';
 import { axisTimeToBucket, bucketToAxisTime } from './volumeAxis';
 import type { ChartPalette } from './theme';
+import { barIndexAt, type ChartMarker, type ChartPriceLine, type ChartPrimitive } from './chartTypes';
+import { crosshair } from '../state/workspace';
 
 export interface ChartHandle {
   /** Every bar in view, price scale back on auto. */
   fitAll: () => void;
   /** Newest bars in view, price scale back on auto. */
   goLatest: () => void;
+  /** Centres the candle that was trading at `time` (ms). */
+  showTime: (time: number) => void;
+  chart: () => IChartApi | undefined;
+  series: () => ISeriesApi<'Candlestick'> | undefined;
+  host: () => HTMLDivElement | null;
 }
 
 interface VolumeChartProps {
+  paneId: string;
   bars: DollarBar[];
   /** Changes when the dataset is a different one (instrument, window, bar size): the view refits. */
   datasetKey: string;
@@ -37,6 +48,11 @@ interface VolumeChartProps {
   indicators: ComputedIndicator[];
   onHover: (bar: DollarBar | undefined) => void;
   onIndicatorClick: (uid: string) => void;
+  markers?: ChartMarker[];
+  priceLines?: ChartPriceLine[];
+  onPriceLineDrag?: (id: string, price: number) => void;
+  primitives?: ChartPrimitive[];
+  syncCrosshair?: boolean;
   ref?: Ref<ChartHandle>;
 }
 
@@ -52,6 +68,9 @@ interface PaneLegend {
 }
 
 const INITIAL_VISIBLE = 180;
+const NO_MARKERS: ChartMarker[] = [];
+const NO_LINES: ChartPriceLine[] = [];
+const NO_PRIMITIVES: ChartPrimitive[] = [];
 const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 
 function candlePoint(bar: DollarBar) {
@@ -94,7 +113,12 @@ function priceFormatFor(format: ComputedIndicator['def']['format'], decimals: nu
   return { type: 'custom', minMove: 10 ** -places, formatter: (value: number) => formatPrice(value, places) };
 }
 
-export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, showDuration, indicators, onHover, onIndicatorClick, ref }: VolumeChartProps) {
+const LINE_STYLES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
+
+export function VolumeChart({
+  paneId, bars, datasetKey, decimals, timeZone, palette, showDuration, indicators, onHover, onIndicatorClick,
+  markers = NO_MARKERS, priceLines = NO_LINES, onPriceLineDrag, primitives = NO_PRIMITIVES, syncCrosshair = true, ref,
+}: VolumeChartProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | undefined>(undefined);
   const candlesRef = useRef<ISeriesApi<'Candlestick'> | undefined>(undefined);
@@ -108,6 +132,11 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
   const hoverRef = useRef(onHover);
   const paletteRef = useRef(palette);
   const showDurationRef = useRef(showDuration);
+  const paneIdRef = useRef(paneId);
+  const syncRef = useRef(syncCrosshair);
+  const markersApiRef = useRef<ISeriesMarkersPluginApi<Time> | undefined>(undefined);
+  const linesRef = useRef(new Map<string, { line: IPriceLine; spec: ChartPriceLine }>());
+  const dragRef = useRef(onPriceLineDrag);
   const [hoverIndex, setHoverIndex] = useState<number>();
   const [panes, setPanes] = useState<PaneLegend[]>([]);
 
@@ -118,6 +147,9 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
     paletteRef.current = palette;
     showDurationRef.current = showDuration;
     indicatorsRef.current = indicators;
+    paneIdRef.current = paneId;
+    syncRef.current = syncCrosshair;
+    dragRef.current = onPriceLineDrag;
   });
 
   // What forces the panes and series to be rebuilt, what forces fresh data, and what only recolours.
@@ -139,7 +171,23 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
     chart.timeScale().setVisibleLogicalRange({ from, to: count + 2 });
   };
 
-  useImperativeHandle(ref, () => ({ fitAll: () => resetView(true), goLatest: () => resetView(false) }), []);
+  const showTime = (time: number) => {
+    const chart = chartRef.current;
+    const index = barIndexAt(barsRef.current, time);
+    if (!chart || index < 0) return;
+    const range = chart.timeScale().getVisibleLogicalRange();
+    const half = range ? (range.to - range.from) / 2 : 90;
+    chart.timeScale().setVisibleLogicalRange({ from: index - half, to: index + half });
+  };
+
+  useImperativeHandle(ref, () => ({
+    fitAll: () => resetView(true),
+    goLatest: () => resetView(false),
+    showTime,
+    chart: () => chartRef.current,
+    series: () => candlesRef.current,
+    host: () => hostRef.current,
+  }), []);
 
   /** Where each pane starts, so every legend sits at the top of its own pane. */
   const measureRef = useRef(() => {});
@@ -222,11 +270,14 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
       if (!param.point || param.time === undefined) {
         setHoverIndex(undefined);
         hoverRef.current(undefined);
+        if (param.sourceEvent && crosshair.get().source === paneIdRef.current) crosshair.set({});
         return;
       }
       const index = axisTimeToBucket(Number(param.time)) - 1;
       setHoverIndex(index);
       hoverRef.current(barsRef.current[index]);
+      const bar = barsRef.current[index];
+      if (bar && param.sourceEvent) crosshair.set({ time: bar.startTime, source: paneIdRef.current });
     });
 
     // Pane edges move when the window resizes or someone drags a separator.
@@ -241,11 +292,68 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
 
     chartRef.current = chart;
     candlesRef.current = candles;
+    markersApiRef.current = createSeriesMarkers(candles, [], { autoScale: true });
+
+    // Dragging a draggable price line (an order, a stop, an alert) moves it; the chart doesn't pan meanwhile.
+    let dragging: { id: string; spec: ChartPriceLine; line: IPriceLine } | undefined;
+    const lineNear = (y: number) => {
+      let best: { id: string; spec: ChartPriceLine; line: IPriceLine; distance: number } | undefined;
+      for (const [id, entry] of linesRef.current) {
+        if (!entry.spec.draggable) continue;
+        const at = candles.priceToCoordinate(entry.spec.price);
+        if (at === null) continue;
+        const distance = Math.abs(at - y);
+        if (distance <= 6 && (!best || distance < best.distance)) best = { id, ...entry, distance };
+      }
+      return best;
+    };
+    const localY = (event: PointerEvent) => event.clientY - host.getBoundingClientRect().top;
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const near = lineNear(localY(event));
+      if (!near) return;
+      dragging = near;
+      chart.applyOptions({ handleScroll: false, handleScale: false });
+      host.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onMove = (event: PointerEvent) => {
+      if (dragging) {
+        const price = candles.coordinateToPrice(localY(event));
+        if (price !== null && Number.isFinite(price) && price > 0) {
+          dragging.spec = { ...dragging.spec, price };
+          dragging.line.applyOptions({ price });
+        }
+        return;
+      }
+      host.style.cursor = lineNear(localY(event)) ? 'ns-resize' : '';
+    };
+    const onUp = (event: PointerEvent) => {
+      if (!dragging) return;
+      const done = dragging;
+      dragging = undefined;
+      chart.applyOptions({ handleScroll: true, handleScale: true });
+      if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
+      dragRef.current?.(done.id, done.spec.price);
+    };
+    host.addEventListener('pointerdown', onDown, true);
+    host.addEventListener('pointermove', onMove);
+    host.addEventListener('pointerup', onUp);
+    host.addEventListener('pointercancel', onUp);
     shownRef.current = { key: '', bars: [], structure: '', params: '' };
+    const lines = linesRef.current;
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       host.removeEventListener('pointerup', remeasure);
+      host.removeEventListener('pointerdown', onDown, true);
+      host.removeEventListener('pointermove', onMove);
+      host.removeEventListener('pointerup', onUp);
+      host.removeEventListener('pointercancel', onUp);
+      markersApiRef.current?.detach();
+      markersApiRef.current = undefined;
+      lines.clear();
       chart.remove();
       chartRef.current = undefined;
       candlesRef.current = undefined;
@@ -417,6 +525,92 @@ export function VolumeChart({ bars, datasetKey, decimals, timeZone, palette, sho
     // The first data can change the price axis width, which moves nothing vertically but may add panes' content.
     if (!incremental) requestAnimationFrame(() => measureRef.current());
   }, [bars, datasetKey, indicators, structureKey, paramsKey]);
+
+  // Markers (trades, news, alerts) sit on the candle that was trading at their time.
+  useEffect(() => {
+    const api = markersApiRef.current;
+    if (!api) return;
+    const placed = new Map<number, number>();
+    const list = markers
+      .map((marker) => ({ marker, index: barIndexAt(bars, marker.time) }))
+      .filter(({ index }) => index >= 0)
+      .sort((a, b) => a.index - b.index)
+      .map(({ marker, index }) => {
+        placed.set(index, (placed.get(index) ?? 0) + 1);
+        return {
+          time: bucketToAxisTime(index + 1) as Time,
+          position: marker.position,
+          shape: marker.shape,
+          color: marker.color,
+          text: marker.text,
+          size: marker.size ?? 1,
+          id: marker.id,
+        };
+      });
+    api.setMarkers(list);
+  }, [markers, bars]);
+
+  // Price lines are diffed by id so a dragged or live-updated line doesn't flicker.
+  useEffect(() => {
+    const series = candlesRef.current;
+    if (!series) return;
+    const current = linesRef.current;
+    const wanted = new Set(priceLines.map((line) => line.id));
+    for (const [id, entry] of current) {
+      if (!wanted.has(id)) {
+        series.removePriceLine(entry.line);
+        current.delete(id);
+      }
+    }
+    for (const spec of priceLines) {
+      const options = {
+        price: spec.price,
+        color: spec.color,
+        title: spec.title,
+        lineWidth: spec.width ?? 1,
+        lineStyle: LINE_STYLES[spec.style ?? 'dashed'],
+        axisLabelVisible: spec.axisLabel ?? true,
+        axisLabelColor: spec.color,
+        axisLabelTextColor: palette.background,
+      };
+      const entry = current.get(spec.id);
+      if (entry) {
+        entry.line.applyOptions(options);
+        entry.spec = spec;
+      } else {
+        current.set(spec.id, { line: series.createPriceLine(options), spec });
+      }
+    }
+  }, [priceLines, palette.background]);
+
+  // Drawing layers and other plug-ins attach to the candle series.
+  useEffect(() => {
+    const series = candlesRef.current;
+    if (!series) return undefined;
+    for (const primitive of primitives) series.attachPrimitive(primitive);
+    return () => {
+      for (const primitive of primitives) series.detachPrimitive(primitive);
+    };
+  }, [primitives]);
+
+  // Another pane's crosshair shows here at the same moment.
+  useEffect(() => crosshair.subscribe(() => {
+    const chart = chartRef.current;
+    const series = candlesRef.current;
+    const { time, source } = crosshair.get();
+    if (!chart || !series || source === paneIdRef.current) return;
+    if (time === undefined || !syncRef.current) {
+      chart.clearCrosshairPosition();
+      return;
+    }
+    const index = barIndexAt(barsRef.current, time);
+    const bar = barsRef.current[index];
+    if (!bar) {
+      chart.clearCrosshairPosition();
+      return;
+    }
+    chart.setCrosshairPosition(bar.close, bucketToAxisTime(bar.bucket) as Time, series);
+  }), []);
 
   const focus = hoverIndex !== undefined && hoverIndex < bars.length ? hoverIndex : bars.length - 1;
   const overlays = indicators.filter((item) => item.def.placement === 'price');

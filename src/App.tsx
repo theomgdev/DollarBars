@@ -1,74 +1,50 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DollarBar, Instrument } from './domain/types';
-import { formatNotional, formatPercent, formatPrice, pairLabel, priceDecimals } from './domain/format';
-import { peakMinuteNotional, volumeBars, withLiveMinute } from './domain/volumeBars';
-import { providerById, requireProvider } from './data/providers';
-import { binance } from './data/providers/binance';
-import { metaFor } from './data/providers/stocks';
-import { useMarketData } from './hooks/useMarketData';
-import { pushRecent, readRecents, readViewFromUrl, useSettings, writeViewToUrl } from './hooks/usePersistentState';
-import { VolumeChart, type ChartHandle } from './components/VolumeChart';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Instrument } from './domain/types';
+import { formatNotional, formatPercent, formatPrice, pairLabel } from './domain/format';
+import { requireProvider } from './data/providers';
+import { pushRecent, readRecents, useSettings, writeViewToUrl } from './hooks/usePersistentState';
+import { useResolvedTheme } from './hooks/useTheme';
+import { type ChartHandle } from './components/VolumeChart';
+import { ChartPane } from './components/ChartPane';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { SettingsPanel } from './components/SettingsPanel';
 import { IndicatorsPanel } from './components/IndicatorsPanel';
-import { computeIndicators, type IndicatorInstance } from './domain/indicators';
 import { HelpDialog } from './components/HelpDialog';
-import { EmptyOverlay, ErrorOverlay, LivePill, LoadingOverlay } from './components/StatusViews';
-import { SidePanel } from './components/SidePanel';
+import { LivePill } from './components/StatusViews';
+import { Dock } from './components/Dock';
 import { Wordmark } from './components/Logo';
-import { chartPalette, type ResolvedTheme } from './components/theme';
+import { CommandPalette, type Command } from './components/CommandPalette';
+import { LayoutMenu } from './components/LayoutMenu';
+import { chartPalette } from './components/theme';
+import type { IndicatorInstance } from './domain/indicators';
+import { useStore } from './state/store';
+import {
+  activePaneView, LAYOUTS, MULTIPLIERS, runtimes, setLayout, updatePane, visiblePanes, WINDOWS, workspace, type DockTab,
+} from './state/workspace';
+import { addToWatchlist } from './state/watchlist';
+import { setPriceSettings } from './data/priceHub';
 import './styles/app.css';
+import './styles/shell.css';
 
-const WINDOWS = [
-  { key: '1', label: '1D', days: 1, long: '24 hours' },
-  { key: '2', label: '3D', days: 3, long: '3 days' },
-  { key: '3', label: '7D', days: 7, long: '7 days' },
-  { key: '4', label: '30D', days: 30, long: '30 days' },
-  { key: '5', label: '90D', days: 90, long: '90 days' },
-];
-const MULTIPLIERS = [1, 2, 5, 10, 25];
+const Drawer = lazy(() => import('./components/Drawer'));
 
-function initialView() {
-  const url = readViewFromUrl();
-  const provider = providerById(url.provider) ?? binance;
-  const instrument = url.symbol ? provider.fromSymbol(url.symbol) : provider.featured[0];
-  const windowDays = WINDOWS.some((item) => item.days === url.windowDays) ? Math.min(url.windowDays!, provider.maxHistoryDays) : 7;
-  const multiplier = MULTIPLIERS.includes(url.multiplier ?? 0) ? url.multiplier! : 1;
-  return { instrument, windowDays, multiplier };
-}
-
-function useResolvedTheme(choice: 'system' | 'ink' | 'paper'): ResolvedTheme {
-  const query = '(prefers-color-scheme: light)';
-  const [systemLight, setSystemLight] = useState(() => window.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const media = window.matchMedia?.(query);
-    if (!media) return undefined;
-    const onChange = () => setSystemLight(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-  const theme: ResolvedTheme = choice === 'system' ? (systemLight ? 'paper' : 'ink') : choice;
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ink' ? '#11100e' : '#efe9dc');
-  }, [theme]);
-  return theme;
-}
+type Panel = 'picker' | 'settings' | 'help' | 'indicators' | 'palette' | 'watch-add';
 
 export default function App() {
-  const [initial] = useState(initialView);
-  const [instrument, setInstrument] = useState<Instrument>(initial.instrument);
-  const [windowDays, setWindowDays] = useState(initial.windowDays);
-  const [multiplier, setMultiplier] = useState(initial.multiplier);
+  const ws = useStore(workspace);
+  const panes = visiblePanes(ws);
+  const view = activePaneView(ws);
+  const runtime = useStore(runtimes, (all) => all[view.id]);
   const [settings, updateSettings, resetSettings] = useSettings();
   const [recents, setRecents] = useState(readRecents);
-  const [panel, setPanel] = useState<'picker' | 'settings' | 'help' | 'indicators' | undefined>();
+  const [panel, setPanel] = useState<Panel>();
+  const [pickerPane, setPickerPane] = useState<string>();
   const [indicatorFocus, setIndicatorFocus] = useState<string>();
-  const [hovered, setHovered] = useState<DollarBar>();
   const [fullscreen, setFullscreen] = useState(false);
-  const chartRef = useRef<ChartHandle>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const charts = useRef(new Map<string, ChartHandle>());
+  const stageRef = useRef<HTMLDivElement>(null);
 
+  const instrument = runtime?.instrument ?? view.instrument;
   const provider = requireProvider(instrument.provider);
   const theme = useResolvedTheme(settings.theme);
   const palette = useMemo(() => chartPalette(theme, settings.candleStyle), [theme, settings.candleStyle]);
@@ -76,24 +52,15 @@ export default function App() {
     () => ({ proxyTemplate: settings.proxyTemplate, twelveDataKey: settings.twelveDataKey }),
     [settings.proxyTemplate, settings.twelveDataKey],
   );
-  const data = useMarketData(provider, instrument, windowDays, providerSettings);
-
-  // Providers like Yahoo only reveal the currency once candles arrive.
-  const shown: Instrument = useMemo(() => ({ ...instrument, ...metaFor(instrument) }), [instrument, data.phase]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const unit = useMemo(() => peakMinuteNotional(data.candles), [data.candles]);
-  const threshold = unit * multiplier;
-  const closedBars = useMemo(() => (threshold > 0 ? volumeBars(data.candles, { threshold }) : []), [data.candles, threshold]);
-  const bars = useMemo(() => withLiveMinute(closedBars, data.liveMinute), [closedBars, data.liveMinute]);
-  const indicators = useMemo(() => computeIndicators(bars, settings.indicators), [bars, settings.indicators]);
+  useEffect(() => setPriceSettings(providerSettings), [providerSettings]);
+  const compact = panes.length > 1;
   const visibleIndicators = settings.indicators.filter((item) => item.visible).length;
 
-  const lastPrice = data.liveMinute?.close ?? data.candles.at(-1)?.close;
-  const firstPrice = data.candles[0]?.open;
+  const lastPrice = runtime?.lastPrice;
+  const firstPrice = runtime?.candles[0]?.open;
   const windowChange = lastPrice !== undefined && firstPrice ? ((lastPrice - firstPrice) / firstPrice) * 100 : undefined;
-  const decimals = useMemo(() => priceDecimals(data.candles.at(-1)?.close ?? instrument.lastPrice ?? 1), [data.candles, instrument.lastPrice]);
-  const windowInfo = WINDOWS.find((item) => item.days === windowDays) ?? WINDOWS[2];
-  const datasetKey = `${instrument.provider}:${instrument.symbol}:${windowDays}:${multiplier}`;
+  const decimals = runtime?.decimals ?? 2;
+  const windowInfo = WINDOWS.find((item) => item.days === view.windowDays) ?? WINDOWS[2];
 
   // Price tick direction, for a short flash.
   const previousPrice = useRef<number | undefined>(undefined);
@@ -107,24 +74,40 @@ export default function App() {
   useEffect(() => {
     previousPrice.current = undefined;
     setTick(undefined);
-    setHovered(undefined);
-  }, [datasetKey]);
+  }, [view.id, instrument.symbol]);
 
   useEffect(() => {
-    writeViewToUrl({ provider: instrument.provider, symbol: instrument.symbol, windowDays, multiplier });
-  }, [instrument, windowDays, multiplier]);
+    writeViewToUrl({ provider: view.instrument.provider, symbol: view.instrument.symbol, windowDays: view.windowDays, multiplier: view.multiplier });
+  }, [view.instrument.provider, view.instrument.symbol, view.windowDays, view.multiplier]);
 
   useEffect(() => {
     const price = lastPrice !== undefined ? `${formatPrice(lastPrice, decimals)} ` : '';
-    document.title = `${price}${pairLabel(shown)} · DollarBars`;
-  }, [lastPrice, decimals, shown]);
+    document.title = `${price}${pairLabel(instrument)} · DollarBars`;
+  }, [lastPrice, decimals, instrument]);
 
+  const registerChart = useCallback((paneId: string, handle: ChartHandle | null) => {
+    if (handle) charts.current.set(paneId, handle); else charts.current.delete(paneId);
+  }, []);
+  const activeChart = useCallback(() => charts.current.get(workspace.get().active), []);
+
+  const openPicker = useCallback((paneId?: string) => {
+    setPickerPane(paneId ?? workspace.get().active);
+    setPanel('picker');
+  }, []);
   const pick = useCallback((next: Instrument) => {
+    const target = pickerPane ?? workspace.get().active;
     const nextProvider = requireProvider(next.provider);
-    setInstrument(next);
+    const pane = workspace.get().panes.find((item) => item.id === target);
+    updatePane(target, { instrument: next, windowDays: Math.min(pane?.windowDays ?? 7, nextProvider.maxHistoryDays) });
     setRecents(pushRecent(next));
-    setWindowDays((days) => Math.min(days, nextProvider.maxHistoryDays));
     setPanel(undefined);
+  }, [pickerPane]);
+  const openMarket = useCallback((next: Instrument) => {
+    const target = workspace.get().active;
+    const nextProvider = requireProvider(next.provider);
+    const pane = workspace.get().panes.find((item) => item.id === target);
+    updatePane(target, { instrument: next, windowDays: Math.min(pane?.windowDays ?? 7, nextProvider.maxHistoryDays) });
+    setRecents(pushRecent(next));
   }, []);
 
   const closePanel = useCallback(() => setPanel(undefined), []);
@@ -133,6 +116,7 @@ export default function App() {
     setPanel('indicators');
   }, []);
   const setIndicators = useCallback((next: IndicatorInstance[]) => updateSettings({ indicators: next }), [updateSettings]);
+  const openDock = useCallback((tab: DockTab) => workspace.patch({ dockOpen: true, dockTab: tab }), []);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -144,46 +128,77 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
+  const setWindow = useCallback((days: number) => updatePane(workspace.get().active, { windowDays: days }), []);
+  const setMultiplier = useCallback((value: number) => updatePane(workspace.get().active, { multiplier: value }), []);
+
+  const commands: Command[] = useMemo(() => [
+    { id: 'market', group: 'Chart', label: 'Change market', hint: '/', run: () => openPicker() },
+    { id: 'indicators', group: 'Chart', label: 'Indicators', hint: 'I', run: () => openIndicators() },
+    { id: 'fit', group: 'Chart', label: 'Fit all candles', hint: 'F', run: () => activeChart()?.fitAll() },
+    { id: 'latest', group: 'Chart', label: 'Go to latest candle', hint: 'L', run: () => activeChart()?.goLatest() },
+    { id: 'full', group: 'Chart', label: 'Full screen', run: toggleFullscreen },
+    ...WINDOWS.map((item) => ({ id: `w${item.days}`, group: 'History', label: `Load ${item.long}`, hint: item.key, run: () => setWindow(item.days) })),
+    ...MULTIPLIERS.map((value) => ({ id: `x${value}`, group: 'Candle size', label: `Candle size ${value}× the busiest minute`, run: () => setMultiplier(value) })),
+    ...LAYOUTS.map((item) => ({ id: `layout-${item.id}`, group: 'Layout', label: `Layout: ${item.label}`, run: () => setLayout(item.id) })),
+    { id: 'watch-add', group: 'Watchlist', label: `Add ${pairLabel(instrument)} to the watchlist`, run: () => addToWatchlist(instrument) },
+    { id: 'dock-watch', group: 'Panels', label: 'Watchlist', run: () => openDock('watchlist') },
+    { id: 'dock-details', group: 'Panels', label: 'Candle details', run: () => openDock('details') },
+    { id: 'drawer-editor', group: 'Panels', label: 'Script editor', hint: 'E', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'editor' }) },
+    { id: 'drawer-tester', group: 'Panels', label: 'Strategy report', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'tester' }) },
+    { id: 'theme', group: 'Settings', label: `Switch to the ${theme === 'ink' ? 'paper' : 'ink'} theme`, run: () => updateSettings({ theme: theme === 'ink' ? 'paper' : 'ink' }) },
+    { id: 'settings', group: 'Settings', label: 'Settings', run: () => setPanel('settings') },
+    { id: 'help', group: 'Help', label: 'How to read dollar candles', hint: '?', run: () => setPanel('help') },
+  ], [openPicker, openIndicators, activeChart, toggleFullscreen, setWindow, setMultiplier, instrument, openDock, theme, updateSettings]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (panel || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (event.key === '/') {
+      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable || target.closest('.cm-editor'));
+      if ((event.metaKey || event.ctrlKey) && (event.key === 'k' || event.key === 'K')) {
         event.preventDefault();
-        setPanel('picker');
-      } else if (event.key === '?') setPanel('help');
-      else if (event.key === 'f' || event.key === 'F') chartRef.current?.fitAll();
-      else if (event.key === 'i' || event.key === 'I') openIndicators();
-      else if (event.key === 'l' || event.key === 'L') chartRef.current?.goLatest();
+        setPanel((current) => (current === 'palette' ? undefined : 'palette'));
+        return;
+      }
+      if (panel || event.metaKey || event.ctrlKey || event.altKey || typing) return;
+      const key = event.key;
+      if (key === '/') {
+        event.preventDefault();
+        openPicker();
+      } else if (key === '?') setPanel('help');
+      else if (key === 'f' || key === 'F') activeChart()?.fitAll();
+      else if (key === 'i' || key === 'I') openIndicators();
+      else if (key === 'l' || key === 'L') activeChart()?.goLatest();
+      else if (key === 'e' || key === 'E') workspace.patch({ drawerOpen: !workspace.get().drawerOpen || workspace.get().drawerTab !== 'editor', drawerTab: 'editor' });
+      else if (key === 'w' || key === 'W') workspace.patch({ dockOpen: true, dockTab: 'watchlist' });
       else {
-        const choice = WINDOWS.find((item) => item.key === event.key);
-        if (choice && choice.days <= provider.maxHistoryDays) setWindowDays(choice.days);
+        const choice = WINDOWS.find((item) => item.key === key);
+        if (choice && choice.days <= provider.maxHistoryDays) setWindow(choice.days);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panel, provider.maxHistoryDays, openIndicators]);
+  }, [panel, provider.maxHistoryDays, openIndicators, openPicker, activeChart, setWindow]);
 
-  const ready = data.phase === 'ready';
-  const noData = ready && data.candles.length === 0;
+  const ready = runtime?.phase === 'ready';
+  const threshold = runtime?.threshold ?? 0;
+  const pickerCurrent = ws.panes.find((pane) => pane.id === pickerPane)?.instrument ?? view.instrument;
 
   return (
-    <div className={`app${fullscreen ? ' is-full' : ''}`}>
+    <div className={`app${fullscreen ? ' is-full' : ''}${ws.drawerOpen ? ' has-drawer' : ''}`}>
       <header className="masthead">
         <a className="home" href={import.meta.env.BASE_URL} aria-label="DollarBars, start over">
           <Wordmark />
         </a>
 
-        <button type="button" className="market-button" onClick={() => setPanel('picker')} aria-haspopup="dialog">
-          <span className="market-pair">{pairLabel(shown)}</span>
-          <span className="market-meta">{shown.name !== shown.base ? `${shown.name} · ` : ''}{provider.label}</span>
+        <button type="button" className="market-button" onClick={() => openPicker()} aria-haspopup="dialog">
+          <span className="market-pair">{pairLabel(instrument)}</span>
+          <span className="market-meta">{instrument.name !== instrument.base ? `${instrument.name} · ` : ''}{provider.label}</span>
           <span className="market-change" aria-hidden="true">Change <kbd>/</kbd></span>
         </button>
 
         <div className="quote" aria-live="off">
           <span key={tick?.n ?? 0} className={`quote-price${tick ? ` flash-${tick.dir}` : ''}`}>{lastPrice !== undefined ? formatPrice(lastPrice, decimals) : '—'}</span>
-          <span className="quote-currency">{shown.quote}</span>
+          <span className="quote-currency">{instrument.quote}</span>
           {windowChange !== undefined && (
             <span className={`quote-change ${windowChange >= 0 ? 'up' : 'down'}`} title={`Change over the loaded ${windowInfo.long}`}>
               {formatPercent(windowChange)} <span>{windowInfo.label}</span>
@@ -191,12 +206,14 @@ export default function App() {
           )}
         </div>
 
-        <LivePill phase={data.phase} status={data.liveStatus} provider={provider} lastUpdate={data.lastUpdate} liveError={data.liveError} />
+        {runtime && <LivePill phase={runtime.phase} status={runtime.liveStatus} provider={provider} lastUpdate={runtime.lastUpdate} liveError={runtime.liveError} />}
 
         <nav className="tools" aria-label="App">
-          <button type="button" className="tool" onClick={() => setPanel('help')}>How to read it</button>
+          <button type="button" className="search-button" onClick={() => setPanel('palette')} title="Search commands and markets">
+            <span>Search or jump to…</span><kbd>Ctrl K</kbd>
+          </button>
+          <button type="button" className="tool" onClick={() => setPanel('help')}>Guide</button>
           <button type="button" className="tool" onClick={() => setPanel('settings')}>Settings</button>
-          <a className="tool" href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">Source</a>
         </nav>
       </header>
 
@@ -210,11 +227,11 @@ export default function App() {
                 <button
                   key={item.days}
                   type="button"
-                  className={item.days === windowDays ? 'on' : ''}
-                  aria-pressed={item.days === windowDays}
+                  className={item.days === view.windowDays ? 'on' : ''}
+                  aria-pressed={item.days === view.windowDays}
                   disabled={disabled}
                   title={disabled ? `${provider.label} offers ${provider.maxHistoryDays} days of 1-minute history` : `Load the last ${item.long} (key ${item.key})`}
-                  onClick={() => setWindowDays(item.days)}
+                  onClick={() => setWindow(item.days)}
                 >{item.label}</button>
               );
             })}
@@ -225,7 +242,7 @@ export default function App() {
           <legend>Candle size</legend>
           <div className="segmented">
             {MULTIPLIERS.map((value) => (
-              <button key={value} type="button" className={value === multiplier ? 'on' : ''} aria-pressed={value === multiplier} onClick={() => setMultiplier(value)}>{value}×</button>
+              <button key={value} type="button" className={value === view.multiplier ? 'on' : ''} aria-pressed={value === view.multiplier} onClick={() => setMultiplier(value)}>{value}×</button>
             ))}
           </div>
         </fieldset>
@@ -239,74 +256,78 @@ export default function App() {
 
         <p className="control-readout">
           {ready && threshold > 0
-            ? <>Each candle = <b>{formatNotional(threshold, shown.quote)}</b> traded · <b>{bars.length.toLocaleString('en-US')}</b> candles</>
-            : data.phase === 'loading' ? 'Building candles…' : ' '}
+            ? <>Each candle = <b>{formatNotional(threshold, instrument.quote)}</b> traded · <b>{(runtime?.bars.length ?? 0).toLocaleString('en-US')}</b> candles</>
+            : runtime?.phase === 'loading' ? 'Building candles…' : ' '}
         </p>
 
         <div className="control-actions">
-          <button type="button" className="tool" onClick={() => chartRef.current?.goLatest()} disabled={!bars.length} title="Key L">Latest</button>
-          <button type="button" className="tool" onClick={() => chartRef.current?.fitAll()} disabled={!bars.length} title="Key F">Fit all</button>
+          <LayoutMenu layout={ws.layout} syncSymbol={ws.syncSymbol} syncCrosshair={ws.syncCrosshair} />
+          <button type="button" className="tool" onClick={() => activeChart()?.goLatest()} disabled={!ready} title="Key L">Latest</button>
+          <button type="button" className="tool" onClick={() => activeChart()?.fitAll()} disabled={!ready} title="Key F">Fit all</button>
           <button type="button" className="tool" onClick={toggleFullscreen}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
         </div>
       </div>
 
-      <main className="workspace">
-        <section className="stage" ref={stageRef} aria-label={`Volume candles for ${pairLabel(shown)}`}>
-          <div className="stage-label" aria-hidden="true">
-            <span>Price</span>
-            <span className="stage-axis-note">Each candle = equal money traded. Bottom axis: when it started.</span>
+      <main className={`workspace${ws.dockOpen ? ' dock-open' : ''}`} style={{ ['--dock-width' as string]: `${ws.dockWidth}px` }}>
+        <div className="center">
+          <div ref={stageRef} className={`stage grid-${ws.layout}`}>
+            {panes.map((pane) => (
+              <ChartPane
+                key={pane.id}
+                view={pane}
+                active={pane.id === view.id}
+                compact={compact}
+                settings={settings}
+                palette={palette}
+                onOpenPicker={openPicker}
+                onOpenSettings={() => setPanel('settings')}
+                onIndicatorClick={openIndicators}
+                registerChart={registerChart}
+              />
+            ))}
           </div>
-          <VolumeChart
-            ref={chartRef}
-            bars={bars}
-            datasetKey={datasetKey}
-            decimals={decimals}
-            timeZone={settings.timeZone}
-            palette={palette}
-            showDuration={settings.showDuration}
-            indicators={indicators}
-            onHover={setHovered}
-            onIndicatorClick={openIndicators}
-          />
-          {data.phase === 'loading' && <LoadingOverlay instrument={shown} provider={provider} progress={data.progress} rateWait={data.rateWait} onCancel={data.cancel} />}
-          {data.phase === 'error' && data.error && (
-            <ErrorOverlay error={data.error} provider={provider} instrument={shown} onRetry={data.retry} onPick={() => setPanel('picker')} onSettings={() => setPanel('settings')} />
+          {ws.drawerOpen && (
+            <Suspense fallback={<div className="drawer-loading">Loading…</div>}>
+              <Drawer />
+            </Suspense>
           )}
-          {noData && (
-            <EmptyOverlay
-              windowLabel={windowInfo.long}
-              canExtend={windowDays < provider.maxHistoryDays}
-              onExtend={() => setWindowDays(WINDOWS.find((item) => item.days > windowDays && item.days <= provider.maxHistoryDays)?.days ?? windowDays)}
-            />
-          )}
-        </section>
-
-        <SidePanel
-          ready={ready && !noData}
-          bars={bars}
-          hovered={hovered}
-          candles={data.candles}
-          threshold={threshold}
-          unit={unit}
-          multiplier={multiplier}
-          instrument={shown}
-          provider={provider}
-          decimals={decimals}
+        </div>
+        <Dock
+          open={ws.dockOpen}
+          tab={ws.dockTab}
           timeZone={settings.timeZone}
+          settings={providerSettings}
+          onOpenMarket={openMarket}
+          onAddMarket={() => setPanel('watch-add')}
         />
       </main>
 
       <footer className="colophon">
-        <span>Built from {provider.quoteVolume === 'native' ? 'exchange-reported turnover' : 'volume × price estimates'} of 1-minute candles. Not investment advice.</span>
+        <span>Built from {provider.quoteVolume === 'native' ? 'exchange-reported turnover' : 'volume × price estimates'} of 1-minute candles. Runs entirely in your browser. Not investment advice.</span>
         <span>{provider.label} public data · Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noreferrer">TradingView Lightweight Charts</a></span>
       </footer>
 
       {panel === 'picker' && (
-        <InstrumentPicker current={instrument} settings={providerSettings} recents={recents} onPick={pick} onClose={closePanel} onOpenSettings={() => setPanel('settings')} />
+        <InstrumentPicker current={pickerCurrent} settings={providerSettings} recents={recents} onPick={pick} onClose={closePanel} onOpenSettings={() => setPanel('settings')} />
+      )}
+      {panel === 'watch-add' && (
+        <InstrumentPicker
+          current={view.instrument}
+          settings={providerSettings}
+          recents={recents}
+          title="Add to watchlist"
+          onPick={(next) => {
+            addToWatchlist(next);
+            setPanel(undefined);
+          }}
+          onClose={closePanel}
+          onOpenSettings={() => setPanel('settings')}
+        />
       )}
       {panel === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={closePanel} />}
       {panel === 'help' && <HelpDialog onClose={closePanel} />}
       {panel === 'indicators' && <IndicatorsPanel indicators={settings.indicators} focusUid={indicatorFocus} onChange={setIndicators} onClose={closePanel} />}
+      {panel === 'palette' && <CommandPalette commands={commands} settings={providerSettings} onOpenMarket={(next) => { openMarket(next); setPanel(undefined); }} onClose={closePanel} />}
     </div>
   );
 }

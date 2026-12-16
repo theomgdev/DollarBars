@@ -120,7 +120,7 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
             <button type="button" className="button ghost" onClick={() => { clearHistoryCache(); setCleared(true); }}>{cleared ? 'Downloaded history cleared' : 'Clear downloaded history'}</button>
             <button type="button" className="button ghost" onClick={() => { onReset(); setProxy(''); setKey(''); }}>Reset all settings</button>
           </div>
-          <small className="drawer-foot">History you load stays in memory until you close the tab, so switching back to a market is instant.</small>
+          <small className="drawer-foot">Up to 92 days of 1-minute history per market stays on this device (the 14 markets you opened last), so reopening a chart is instant and only new minutes are downloaded.</small>
         </section>
       </aside>
     </div>

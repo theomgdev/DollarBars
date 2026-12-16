@@ -12,6 +12,8 @@ interface PickerProps {
   onPick: (instrument: Instrument) => void;
   onClose: () => void;
   onOpenSettings: () => void;
+  /** Dialog name, when the pick is for something other than the chart. */
+  title?: string;
 }
 
 type ListState = { status: 'idle' | 'loading' | 'ready' | 'error'; items: Instrument[]; error?: string };
@@ -39,7 +41,7 @@ function score(item: Instrument, query: string): number {
 
 const CLASS_LABEL: Record<string, string> = { crypto: 'Crypto', stock: 'Stock', etf: 'ETF', index: 'Index', fx: 'FX', future: 'Future', fund: 'Fund', other: '' };
 
-export function InstrumentPicker({ current, settings, recents, onPick, onClose, onOpenSettings }: PickerProps) {
+export function InstrumentPicker({ current, settings, recents, onPick, onClose, onOpenSettings, title }: PickerProps) {
   const [providerId, setProviderId] = useState<ProviderId>(current.provider);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<ListState>({ status: 'idle', items: [] });
@@ -153,7 +155,7 @@ export function InstrumentPicker({ current, settings, recents, onPick, onClose, 
 
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="picker" role="dialog" aria-modal="true" aria-label="Choose a market">
+      <div className="picker" role="dialog" aria-modal="true" aria-label={title ?? 'Choose a market'}>
         <nav className="picker-sources" aria-label="Data source">
           <p className="picker-caption">Source</p>
           {PROVIDERS.map((item) => {
@@ -175,7 +177,7 @@ export function InstrumentPicker({ current, settings, recents, onPick, onClose, 
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={remoteSearch ? `Search ${provider.label} — company, ticker, index…` : `Filter ${provider.label} markets — ${provider.featured.slice(0, 2).map((item) => item.base).join(', ')}…`}
+              placeholder={title ? `${title}: search ${provider.label}…` : remoteSearch ? `Search ${provider.label} — company, ticker, index…` : `Filter ${provider.label} markets — ${provider.featured.slice(0, 2).map((item) => item.base).join(', ')}…`}
               aria-label="Search markets"
               aria-controls="picker-results"
               spellCheck={false}

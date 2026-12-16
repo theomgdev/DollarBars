@@ -1,0 +1,133 @@
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
+import type { Instrument } from '../domain/types';
+import type { TimeZoneMode } from '../domain/format';
+import type { ProviderSettings } from '../data/providers/types';
+import { useStore } from '../state/store';
+import { runtimes, workspace, type DockTab } from '../state/workspace';
+import { SidePanel } from './SidePanel';
+import { Icon, type IconName } from './Icon';
+import { Watchlist } from './dock/Watchlist';
+
+const TradePanel = lazy(() => import('./dock/TradePanel'));
+const NewsPanel = lazy(() => import('./dock/NewsPanel'));
+const AlertsPanel = lazy(() => import('./dock/AlertsPanel'));
+const ScreenerPanel = lazy(() => import('./dock/ScreenerPanel'));
+const ObjectsPanel = lazy(() => import('./dock/ObjectsPanel'));
+
+const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: string }> = [
+  { id: 'watchlist', label: 'Watchlist', icon: 'watchlist', key: 'W' },
+  { id: 'trade', label: 'Paper trade', icon: 'trade', key: 'T' },
+  { id: 'details', label: 'Candle details', icon: 'details' },
+  { id: 'news', label: 'News & flow', icon: 'news', key: 'N' },
+  { id: 'alerts', label: 'Alerts', icon: 'alerts', key: 'A' },
+  { id: 'screener', label: 'Flow screener', icon: 'screener' },
+  { id: 'objects', label: 'Drawings & studies', icon: 'objects' },
+];
+
+interface DockProps {
+  open: boolean;
+  tab: DockTab;
+  timeZone: TimeZoneMode;
+  settings: ProviderSettings;
+  onOpenMarket: (instrument: Instrument) => void;
+  onAddMarket: () => void;
+}
+
+function Details({ timeZone }: { timeZone: TimeZoneMode }) {
+  const active = useStore(workspace, (ws) => ws.active);
+  const runtime = useStore(runtimes, (all) => all[active]);
+  if (!runtime) return <p className="dock-empty">The chart is still starting.</p>;
+  return (
+    <SidePanel
+      ready={runtime.phase === 'ready'}
+      bars={runtime.bars}
+      hovered={runtime.hovered}
+      candles={runtime.candles}
+      threshold={runtime.threshold}
+      unit={runtime.unit}
+      multiplier={runtime.multiplier}
+      instrument={runtime.instrument}
+      provider={runtime.provider}
+      decimals={runtime.decimals}
+      timeZone={timeZone}
+    />
+  );
+}
+
+export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket }: DockProps) {
+  const choose = useCallback((next: DockTab) => {
+    const ws = workspace.get();
+    if (ws.dockOpen && ws.dockTab === next) workspace.patch({ dockOpen: false });
+    else workspace.patch({ dockOpen: true, dockTab: next });
+  }, []);
+
+  // Drag the left edge to resize.
+  const dragging = useRef(false);
+  const onResizeStart = (event: React.PointerEvent) => {
+    dragging.current = true;
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+  };
+  const onResizeMove = (event: React.PointerEvent) => {
+    if (!dragging.current) return;
+    const right = (event.currentTarget.parentElement?.getBoundingClientRect().right ?? window.innerWidth) - 44;
+    workspace.patch({ dockWidth: Math.round(Math.min(560, Math.max(240, right - event.clientX))) });
+  };
+  const onResizeEnd = () => {
+    dragging.current = false;
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable || target.closest('.cm-editor'))) return;
+      if (document.querySelector('.overlay')) return;
+      const hit = DOCK_TABS.find((item) => item.key && item.key.toLowerCase() === event.key.toLowerCase());
+      if (hit && hit.id !== 'watchlist') choose(hit.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [choose]);
+
+  const current = DOCK_TABS.find((item) => item.id === tab) ?? DOCK_TABS[0];
+
+  return (
+    <aside className={`dock${open ? ' is-open' : ''}`} aria-label="Side panels">
+      {open && (
+        <div className="dock-panel">
+          <div className="dock-resize" onPointerDown={onResizeStart} onPointerMove={onResizeMove} onPointerUp={onResizeEnd} onPointerCancel={onResizeEnd} role="separator" aria-orientation="vertical" aria-label="Resize side panel" />
+          <header className="dock-head">
+            <h2>{current.label}</h2>
+            <button type="button" className="icon-button" onClick={() => workspace.patch({ dockOpen: false })} aria-label="Close side panel"><Icon name="close" /></button>
+          </header>
+          <div className="dock-body">
+            <Suspense fallback={<p className="dock-empty">Loading…</p>}>
+              {tab === 'watchlist' && <Watchlist settings={settings} onOpenMarket={onOpenMarket} onAddMarket={onAddMarket} />}
+              {tab === 'details' && <Details timeZone={timeZone} />}
+              {tab === 'trade' && <TradePanel />}
+              {tab === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenMarket={onOpenMarket} />}
+              {tab === 'alerts' && <AlertsPanel />}
+              {tab === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
+              {tab === 'objects' && <ObjectsPanel />}
+            </Suspense>
+          </div>
+        </div>
+      )}
+      <nav className="dock-rail" aria-label="Side panel tabs">
+        {DOCK_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`rail-tab${open && item.id === tab ? ' on' : ''}`}
+            aria-pressed={open && item.id === tab}
+            title={item.key ? `${item.label} (${item.key})` : item.label}
+            onClick={() => choose(item.id)}
+          >
+            <Icon name={item.icon} size={18} />
+            <span className="rail-label">{item.label}</span>
+          </button>
+        ))}
+      </nav>
+    </aside>
+  );
+}
