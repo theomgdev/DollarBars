@@ -24,6 +24,10 @@ const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: strin
   { id: 'objects', label: 'Drawings & studies', icon: 'objects' },
 ];
 
+/** Tabs whose panels are finished; the rest stay off the rail until they are. */
+const READY = new Set<DockTab>(['watchlist', 'trade', 'details']);
+const VISIBLE_TABS = DOCK_TABS.filter((item) => READY.has(item.id));
+
 interface DockProps {
   open: boolean;
   tab: DockTab;
@@ -82,14 +86,14 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket 
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable || target.closest('.cm-editor'))) return;
       if (document.querySelector('.overlay')) return;
-      const hit = DOCK_TABS.find((item) => item.key && item.key.toLowerCase() === event.key.toLowerCase());
+      const hit = VISIBLE_TABS.find((item) => item.key && item.key.toLowerCase() === event.key.toLowerCase());
       if (hit && hit.id !== 'watchlist') choose(hit.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [choose]);
 
-  const current = DOCK_TABS.find((item) => item.id === tab) ?? DOCK_TABS[0];
+  const current = VISIBLE_TABS.find((item) => item.id === tab) ?? VISIBLE_TABS[0];
 
   return (
     <aside className={`dock${open ? ' is-open' : ''}`} aria-label="Side panels">
@@ -102,19 +106,19 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket 
           </header>
           <div className="dock-body">
             <Suspense fallback={<p className="dock-empty">Loading…</p>}>
-              {tab === 'watchlist' && <Watchlist settings={settings} onOpenMarket={onOpenMarket} onAddMarket={onAddMarket} />}
-              {tab === 'details' && <Details timeZone={timeZone} />}
-              {tab === 'trade' && <TradePanel />}
-              {tab === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenMarket={onOpenMarket} />}
-              {tab === 'alerts' && <AlertsPanel />}
-              {tab === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
-              {tab === 'objects' && <ObjectsPanel />}
+              {current.id === 'watchlist' && <Watchlist settings={settings} onOpenMarket={onOpenMarket} onAddMarket={onAddMarket} />}
+              {current.id === 'details' && <Details timeZone={timeZone} />}
+              {current.id === 'trade' && <TradePanel />}
+              {current.id === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenMarket={onOpenMarket} />}
+              {current.id === 'alerts' && <AlertsPanel />}
+              {current.id === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
+              {current.id === 'objects' && <ObjectsPanel />}
             </Suspense>
           </div>
         </div>
       )}
       <nav className="dock-rail" aria-label="Side panel tabs">
-        {DOCK_TABS.map((item) => (
+        {VISIBLE_TABS.map((item) => (
           <button
             key={item.id}
             type="button"
