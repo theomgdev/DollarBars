@@ -1,7 +1,11 @@
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { useStore } from '../state/store';
 import { workspace, type DrawerTab } from '../state/workspace';
 import { Icon, type IconName } from './Icon';
+import '../styles/bench.css';
+
+const ScriptEditor = lazy(() => import('./bench/ScriptEditor'));
+const StrategyReport = lazy(() => import('./bench/StrategyReport'));
 
 const TABS: Array<{ id: DrawerTab; label: string; icon: IconName }> = [
   { id: 'editor', label: 'Script editor', icon: 'editor' },
@@ -40,7 +44,11 @@ export default function Drawer() {
         <button type="button" className="icon-button bench-close" onClick={() => workspace.patch({ drawerOpen: false })} aria-label="Close workbench"><Icon name="close" /></button>
       </header>
       <div className="bench-body">
-        <p className="dock-empty">Coming in this build.</p>
+        <Suspense fallback={<p className="dock-empty">Loading…</p>}>
+          {tab === 'editor' && <ScriptEditor />}
+          {tab === 'tester' && <StrategyReport />}
+          {(tab === 'orders' || tab === 'journal') && <p className="dock-empty">Coming in this build.</p>}
+        </Suspense>
       </div>
     </section>
   );

@@ -205,3 +205,8 @@ export function useQuotes(instruments: Instrument[]): Record<string, Quote> {
   useEffect(() => watchQuotes(list), [list]);
   return useStore(quotes);
 }
+
+/** Source settings (proxy, API key) as the app last set them. */
+export function currentProviderSettings(): ProviderSettings {
+  return settings;
+}

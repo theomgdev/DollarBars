@@ -3,6 +3,10 @@ import type { DollarBar, Instrument } from '../domain/types';
 import type { ComputedIndicator } from '../domain/indicators';
 import type { ChartMarker, ChartPriceLine, ChartPrimitive } from '../components/chartTypes';
 import type { ChartPalette } from '../components/theme';
+import { useScriptStudies } from './useScriptStudies';
+import { useStrategyMarks } from './useStrategyMarks';
+import { scripts } from '../state/scripts';
+import { workspace } from '../state/workspace';
 
 export interface ExtrasInput {
   paneId: string;
@@ -30,15 +34,22 @@ export interface ChartExtras {
  * orders and positions, alerts, drawings and news. Each feature adds its layer here.
  */
 export function useChartExtras(input: ExtrasInput): ChartExtras {
-  void input;
+  const studies = useScriptStudies(input.paneId, input.instrument, input.bars);
+  const strategyMarks = useStrategyMarks(input.instrument, input.palette);
+
   return useMemo(() => ({
-    studies: [],
-    markers: [],
+    studies: studies.computed,
+    markers: [...studies.markers, ...strategyMarks],
     priceLines: [],
     primitives: [],
     overlay: null,
-    ownsStudy: () => false,
-    onStudyClick: () => undefined,
+    ownsStudy: studies.owns,
+    onStudyClick: (studyUid: string) => {
+      const ref = scripts.get().studies.find((item) => item.uid === studyUid);
+      if (!ref) return;
+      scripts.patch({ openId: ref.scriptId });
+      workspace.patch({ drawerOpen: true, drawerTab: 'editor' });
+    },
     onPriceLineDrag: () => undefined,
-  }), []);
+  }), [studies, strategyMarks]);
 }
