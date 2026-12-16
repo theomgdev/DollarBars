@@ -26,6 +26,7 @@ import { setPriceSettings } from './data/priceHub';
 import { startPaperEngine, usePaperFeed } from './state/paper';
 import { startBotEngine } from './state/bots';
 import { startAlertEngine, useAlertFeed } from './state/alerts';
+import { startNewsEngine } from './state/news';
 import { Toasts } from './components/Toasts';
 import './styles/app.css';
 import './styles/shell.css';
@@ -57,7 +58,7 @@ export default function App() {
     [settings.proxyTemplate, settings.twelveDataKey],
   );
   useEffect(() => setPriceSettings(providerSettings), [providerSettings]);
-  useEffect(() => { startPaperEngine(); startBotEngine(); startAlertEngine(); }, []);
+  useEffect(() => { startPaperEngine(); startBotEngine(); startAlertEngine(); startNewsEngine(); }, []);
   usePaperFeed();
   useAlertFeed();
   const compact = panes.length > 1;

@@ -10,7 +10,7 @@ import type { Settings } from '../hooks/usePersistentState';
 import { VolumeChart, type ChartHandle } from './VolumeChart';
 import { EmptyOverlay, ErrorOverlay, LoadingOverlay } from './StatusViews';
 import type { ChartPalette } from './theme';
-import { dropRuntime, publishRuntime, setActivePane, updatePane, WINDOWS, type PaneView } from '../state/workspace';
+import { dropRuntime, publishRuntime, reveal, setActivePane, updatePane, WINDOWS, type PaneView } from '../state/workspace';
 import { useChartExtras } from '../hooks/useChartExtras';
 import { pushPrice } from '../data/priceHub';
 
@@ -85,6 +85,11 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
     chartRef.current = handle;
     registerChart(view.id, handle);
   }, [registerChart, view.id]);
+
+  useEffect(() => reveal.subscribe(() => {
+    const request = reveal.get();
+    if (request && request.paneId === view.id) chartRef.current?.showTime(request.time);
+  }), [view.id]);
 
   const ready = data.phase === 'ready';
   const noData = ready && data.candles.length === 0;

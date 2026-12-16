@@ -99,3 +99,31 @@ export async function fetchJson<T = unknown>(url: string, options: FetchOptions)
   }
   throw lastError ?? new MarketError('server', `${label} failed.`);
 }
+
+/** Plain-text fetch (RSS, Atom, HTML) with the same honest errors; tries direct first, then the proxy. */
+export async function fetchText(url: string, options: FetchOptions): Promise<string> {
+  const { signal, label } = options;
+  const routes = options.proxied ? ['proxy'] : options.proxyTemplate ? ['direct', 'proxy'] : ['direct'];
+  let lastError: MarketError | undefined;
+  for (const route of routes) {
+    if (signal?.aborted) throw abortError();
+    const target = route === 'proxy' && options.proxyTemplate ? applyProxy(url, options.proxyTemplate) : url;
+    let response: Response;
+    try {
+      response = await fetch(target, { signal });
+    } catch (error) {
+      if (isAbort(error) || signal?.aborted) throw abortError();
+      lastError = new MarketError(
+        route === 'direct' && !options.proxyTemplate ? 'config' : 'unreachable',
+        route === 'direct' && !options.proxyTemplate
+          ? `${label} doesn't allow browsers to read it directly. Add a proxy in Settings to read it.`
+          : `Couldn't reach ${label}.`,
+        error instanceof Error ? error.message : String(error),
+      );
+      continue;
+    }
+    if (response.ok) return response.text();
+    lastError = new MarketError(response.status === 429 ? 'rate' : 'server', `${label} answered HTTP ${response.status}.`);
+  }
+  throw lastError ?? new MarketError('server', `${label} failed.`);
+}

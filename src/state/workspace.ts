@@ -210,3 +210,10 @@ export function dropRuntime(paneId: string): void {
 
 /** Crosshair time shared between panes (ms), with the pane that set it. */
 export const crosshair = createStore<{ time?: number; source?: string }>({});
+
+/** A request to bring a moment into view on a chart (from news, bursts, the journal …). */
+export const reveal = createStore<{ paneId: string; time: number; seq: number } | null>(null);
+
+export function revealTime(time: number, paneId = workspace.get().active): void {
+  reveal.set({ paneId, time, seq: (reveal.get()?.seq ?? 0) + 1 });
+}

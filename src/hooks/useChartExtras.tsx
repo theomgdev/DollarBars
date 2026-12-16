@@ -12,6 +12,7 @@ import { useDrawings } from './useDrawings';
 import { alerts, updateAlert } from '../state/alerts';
 import { useStore } from '../state/store';
 import { quoteKey } from '../data/priceHub';
+import { useNews } from './useNews';
 
 const ALERT_COLOR = '#b48ee8';
 
@@ -36,6 +37,28 @@ function useAlertLayer(instrument: Instrument) {
       .map((event) => ({ id: `alert:evt:${event.id}`, time: event.time, position: 'aboveBar' as const, shape: 'square' as const, color: ALERT_COLOR, size: 0.5 }));
     return { lines, markers };
   }, [state.alerts, state.log, key]);
+}
+
+const NEWS_COLOR = '#e8b931';
+const EVENT_COLOR = '#6aa9e9';
+
+/** The person's events as labelled arrows, and headlines that named this market and moved it as dots. */
+function useNewsLayer(instrument: Instrument, bars: DollarBar[]): ChartMarker[] {
+  const { prefs, headlines, events } = useNews(instrument, bars);
+  return useMemo(() => {
+    if (!prefs.onChart || !bars.length) return [];
+    const first = bars[0].startTime;
+    const markers: ChartMarker[] = [];
+    for (const event of events) {
+      if (event.time < first) continue;
+      markers.push({ id: `news:evt:${event.id}`, time: event.time, position: 'aboveBar', shape: 'arrowDown', color: EVENT_COLOR, text: event.title.length > 18 ? `${event.title.slice(0, 17)}…` : event.title });
+    }
+    for (const item of headlines) {
+      if (!item.names || !item.impact || (item.impact.verdict !== 'moved' && item.impact.verdict !== 'stirred')) continue;
+      markers.push({ id: `news:${item.id}`, time: item.time, position: 'aboveBar', shape: 'circle', color: NEWS_COLOR, size: item.impact.verdict === 'moved' ? 0.8 : 0.5 });
+    }
+    return markers;
+  }, [prefs.onChart, bars, events, headlines]);
 }
 
 export interface ExtrasInput {
@@ -70,10 +93,11 @@ export function useChartExtras(input: ExtrasInput): ChartExtras {
   const paperLayer = usePaperLayer(input.instrument, input.palette, input.lastPrice);
   const drawLayer = useDrawings(input.instrument, input.bars, input.palette, input.decimals, input.active);
   const alertLayer = useAlertLayer(input.instrument);
+  const newsMarks = useNewsLayer(input.instrument, input.closedBars);
 
   return useMemo(() => ({
     studies: studies.computed,
-    markers: [...studies.markers, ...strategyMarks, ...paperLayer.markers, ...alertLayer.markers],
+    markers: [...studies.markers, ...strategyMarks, ...paperLayer.markers, ...alertLayer.markers, ...newsMarks],
     priceLines: [...paperLayer.lines, ...alertLayer.lines],
     primitives: drawLayer.primitives,
     overlay: drawLayer.overlay,
@@ -88,5 +112,5 @@ export function useChartExtras(input: ExtrasInput): ChartExtras {
       if (id.startsWith('alert:')) updateAlert(id.slice('alert:'.length), { price });
       else onPaperLineDrag(id, price);
     },
-  }), [studies, strategyMarks, paperLayer, drawLayer, alertLayer]);
+  }), [studies, strategyMarks, paperLayer, drawLayer, alertLayer, newsMarks]);
 }
