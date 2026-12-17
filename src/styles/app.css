@@ -689,6 +689,8 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 }
 .setting input:focus { border-color: var(--accent); outline: none; }
 .setting-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.restore-confirm { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent-soft); }
+.restore-confirm p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 .setting .segmented { justify-self: start; }
 .setting .segmented button { font-family: var(--sans); font-size: 0.84rem; padding: 5px 12px; }
 .test { font-size: 0.82rem; padding: 6px 10px; border-left: 2px solid var(--ink-3); background: var(--sunk); word-break: break-word; }
@@ -757,3 +759,5 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+.shared-code { max-height: 46vh; overflow: auto; margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sunk); color: var(--ink); font: 12px/1.5 var(--mono); white-space: pre; }

@@ -66,6 +66,12 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           closely each moves in step. <b>Replay</b> hides the future and steps through the past one candle at a time; buy
           or sell along the way to practise your calls.
         </p>
+        <h3>Your data</h3>
+        <p>
+          Everything you make stays in this browser. <b>Settings → Backup</b> saves it all to one file and restores it
+          anywhere. <b>Copy link</b> in the script editor puts a script inside a link, so you can send it to someone with no
+          server in between; they see the code before adding it.
+        </p>
         <h3>Keyboard</h3>
         <dl className="keys">
           <dt><kbd>/</kbd></dt><dd>Choose a market</dd>

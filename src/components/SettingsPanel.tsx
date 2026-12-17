@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../hooks/usePersistentState';
 import { clearHistoryCache } from '../data/history';
+import { applyBackup, BackupError, backupFileName, describeBackup, makeBackup, readBackup, type BackupFile } from '../data/backup';
+import { suspendPersistence } from '../state/store';
 import { isAbort, MarketError } from '../data/http';
 import { twelveData, yahoo } from '../data/providers/stocks';
 import { ProviderContext, floorMinute, MINUTE, type Provider } from '../data/providers/types';
@@ -43,6 +45,34 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
   const [proxyTest, setProxyTest] = useState<TestState>({ status: 'idle' });
   const [keyTest, setKeyTest] = useState<TestState>({ status: 'idle' });
   const [cleared, setCleared] = useState(false);
+  const [restore, setRestore] = useState<{ file?: BackupFile; error?: string }>({});
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const download = () => {
+    const blob = new Blob([JSON.stringify(makeBackup(), null, 1)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = backupFileName();
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setRestore({ file: readBackup(await file.text()) });
+    } catch (error) {
+      setRestore({ error: error instanceof BackupError ? error.message : 'That file could not be read.' });
+    }
+  };
+
+  const confirmRestore = () => {
+    if (!restore.file) return;
+    suspendPersistence();
+    applyBackup(restore.file);
+    window.location.reload();
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
@@ -121,6 +151,29 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
             <button type="button" className="button ghost" onClick={() => { onReset(); setProxy(''); setKey(''); }}>Reset all settings</button>
           </div>
           <small className="drawer-foot">Up to 92 days of 1-minute history per market stays on this device (the 14 markets you opened last), so reopening a chart is instant and only new minutes are downloaded.</small>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Backup</h3>
+          <small className="drawer-foot">Your scripts, drawings, alerts, watchlists, paper account and layout live only in this browser. Keep a copy, or move them to another browser. Your Twelve Data key stays out of the file.</small>
+          <div className="setting-actions">
+            <button type="button" className="button ghost" onClick={download}>Download a backup</button>
+            <button type="button" className="button ghost" onClick={() => fileInput.current?.click()}>Restore from a file…</button>
+            <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ''; }} />
+          </div>
+          {restore.error && <p className="test fail" role="alert">{restore.error}</p>}
+          {restore.file && (
+            <div className="restore-confirm" role="alertdialog" aria-label="Restore backup">
+              <p>
+                This backup{restore.file.created ? ` from ${new Date(restore.file.created).toLocaleString()}` : ''} holds {describeBackup(restore.file).join(', ') || 'saved settings'}.
+                Restoring replaces what is saved here now, then reloads the page.
+              </p>
+              <div className="setting-actions">
+                <button type="button" className="button" onClick={confirmRestore}>Restore and reload</button>
+                <button type="button" className="button ghost" onClick={() => setRestore({})}>Cancel</button>
+              </div>
+            </div>
+          )}
         </section>
       </aside>
     </div>

@@ -8,6 +8,8 @@ import {
 import { useStore } from '../../state/store';
 import { activePaneView, runtimes, workspace } from '../../state/workspace';
 import { Icon } from '../Icon';
+import { scriptName } from '../../script/examples';
+import { MAX_SHARED_SOURCE, scriptLink } from '../../data/share';
 import { InputsForm } from './InputsForm';
 import { Reference } from './Reference';
 
@@ -51,20 +53,32 @@ export default function ScriptEditor() {
   const run = useStore(testRun);
   const entries = useMemo(() => listScripts(state), [state]);
   const open = entries.find((item) => item.id === state.openId) ?? entries[0];
-  const [draft, setDraft] = useState(open.source);
+  // The text being edited, tied to the script it belongs to, so switching scripts can never
+  // show (or save) one script's text under another.
+  const [edit, setEdit] = useState({ id: open.id, text: open.source });
+  const draft = edit.id === open.id ? edit.text : open.source;
   const [side, setSide] = useState<SideTab>('settings');
   const [pendingInputs, setPendingInputs] = useState<Record<string, InputValue>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [shared, setShared] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const tooLong = draft.length > MAX_SHARED_SOURCE;
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(await scriptLink(draft));
+      setShared('copied');
+    } catch {
+      setShared('failed');
+    }
+    setTimeout(() => setShared('idle'), 2500);
+  };
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  // A different script opened: show its saved text.
+  // A different script opened: start its settings and delete prompt fresh.
   useEffect(() => {
-    setDraft(open.source);
     setPendingInputs({});
     setConfirmDelete(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open.id]);
 
   useLiveCheck(draft, open.id);
@@ -76,7 +90,7 @@ export default function ScriptEditor() {
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   const onChange = (value: string) => {
-    setDraft(value);
+    setEdit({ id: open.id, text: value });
     if (open.example) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => saveSource(open.id, value), 500);
@@ -149,7 +163,7 @@ export default function ScriptEditor() {
 
       <div className="editor-main">
         <div className="editor-bar">
-          <strong className="editor-title">{meta?.name ?? open.name}</strong>
+          <strong className="editor-title">{scriptName(draft)}</strong>
           <span className={`kind-tag ${kind}`}>{kind}</span>
           <span className={`editor-state ${status.error ? 'bad' : ''}`} role="status" title={statusText}>{statusText}</span>
           <div className="editor-actions">
@@ -162,6 +176,10 @@ export default function ScriptEditor() {
                 <Icon name="play" /> {testing ? 'Testing…' : 'Run test'}
               </button>
             )}
+            <button type="button" className="button ghost small" disabled={tooLong} onClick={() => void share()}
+              title={tooLong ? 'This script is too long to fit in a link.' : 'Copy a link that opens this script in anyone’s DollarBars. The code travels inside the link; no server keeps it.'}>
+              {shared === 'copied' ? 'Link copied' : shared === 'failed' ? 'Copy failed' : 'Copy link'}
+            </button>
             {!open.example && (confirmDelete
               ? <>
                 <button type="button" className="button danger small" onClick={() => deleteScript(open.id)}>Delete {open.name}</button>

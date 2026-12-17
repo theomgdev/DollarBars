@@ -9,6 +9,7 @@ import { ChartPane } from './components/ChartPane';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { SettingsPanel } from './components/SettingsPanel';
 import { IndicatorsPanel } from './components/IndicatorsPanel';
+import { SharedScriptDialog } from './components/SharedScriptDialog';
 import { HelpDialog } from './components/HelpDialog';
 import { LivePill } from './components/StatusViews';
 import { Dock } from './components/Dock';
@@ -409,6 +410,7 @@ export default function App() {
           )}
         />
       )}
+      <SharedScriptDialog />
       {panel === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={closePanel} />}
       {panel === 'help' && <HelpDialog onClose={closePanel} />}
       {panel === 'indicators' && <IndicatorsPanel indicators={settings.indicators} focusUid={indicatorFocus} onChange={setIndicators} onClose={closePanel} />}

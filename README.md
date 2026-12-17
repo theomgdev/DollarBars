@@ -121,6 +121,8 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 | Replay | Hides the future and steps through the past one candle at a time, or plays it at 1× to 10×. Buy, sell, flip and close along the way to practise; your calls are scored | `R`, then `Space`, `←` `→` |
 | Watchlist | Lists with live last price, 24 h change and turnover. Drag rows to reorder | `W` |
 | Command palette | Every market and every command in one search box | `Ctrl` `K` |
+| Backup | Saves every script, drawing, alert, watchlist, paper account and layout to one file, and restores it in any browser | Settings |
+| Script links | Puts a script inside a link (compressed, after the `#`, so no server ever sees it). The person who opens it reads the code before adding it | Script editor → Copy link |
 
 ### Scripts in one minute
 
@@ -187,7 +189,7 @@ reference.
 There is no account and no server. Settings, watchlists, drawings, scripts, paper accounts,
 alerts and news notes are kept in this browser's local storage, and downloaded history is cached
 in IndexedDB so the next visit loads faster. The only requests that leave the page go to the market and news sources you use,
-and through your own proxy if you set one. Clearing site data removes everything.
+and through your own proxy if you set one. Clearing site data removes everything, so keep a backup (Settings → Backup).
 
 ## Stack
 

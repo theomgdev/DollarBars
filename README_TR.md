@@ -99,6 +99,8 @@ uzaklaşırsınız.
 | Replay | Geleceği gizler, geçmişte mum mum ilerler ya da 1× ile 10× arası oynatır. Yol boyunca al, sat, çevir ve kapat ile pratik yaparsınız; kararlarınız puanlanır | `R`, sonra `Space`, `←` `→` |
 | İzleme listesi | Canlı fiyat, 24 saatlik değişim ve ciro ile listeler. Satırlar sürüklenerek sıralanır | `W` |
 | Komut paleti | Tüm piyasalar ve tüm komutlar tek arama kutusunda | `Ctrl` `K` |
+| Yedek | Tüm scriptleri, çizimleri, alarmları, izleme listelerini, kâğıt hesabı ve düzeni tek dosyaya kaydeder, istediğiniz tarayıcıda geri yükler | Settings |
+| Script bağlantısı | Bir scripti bağlantının içine koyar (sıkıştırılmış, `#` işaretinden sonra; hiçbir sunucu görmez). Bağlantıyı açan kişi eklemeden önce kodu okur | Script editörü → Copy link |
 
 ### Bir dakikada scriptler
 
@@ -165,7 +167,7 @@ Hesap da sunucu da yoktur. Ayarlar, izleme listeleri, çizimler, scriptler, kâ�
 alarmlar ve haber notları bu tarayıcının yerel deposunda tutulur; indirilen geçmiş, sonraki
 açılış hızlı olsun diye IndexedDB'de saklanır. Sayfadan çıkan istekler yalnızca kullandığınız
 piyasa ve haber kaynaklarına, varsa kendi proxy'nize gider. Site verilerini silmek her şeyi
-siler.
+siler; bu yüzden yedek almak iyi olur (Settings → Backup).
 
 ## Yerelde çalıştırma
 

@@ -35,6 +35,13 @@ export function useStore<T, S = T>(store: Store<T>, select: (state: T) => S = (s
   return useSyncExternalStore(store.subscribe, () => select(store.get()), () => select(store.get()));
 }
 
+let persistenceSuspended = false;
+
+/** Stops every store from writing, so a restored backup isn't overwritten before the reload. */
+export function suspendPersistence(): void {
+  persistenceSuspended = true;
+}
+
 /** A store saved to localStorage under `key`, merged over `fallback` when read. */
 export function persistentStore<T extends object>(key: string, fallback: T, sanitize: (value: T) => T = (value) => value): Store<T> {
   let initial = fallback;
@@ -50,6 +57,7 @@ export function persistentStore<T extends object>(key: string, fallback: T, sani
     if (timer) clearTimeout(timer);
     // Writes are batched: a dragged drawing or a stream of fills shouldn't hit storage 60 times a second.
     timer = setTimeout(() => {
+      if (persistenceSuspended) return;
       try {
         localStorage.setItem(key, JSON.stringify(store.get()));
       } catch {
@@ -58,6 +66,7 @@ export function persistentStore<T extends object>(key: string, fallback: T, sani
     }, 150);
   });
   window.addEventListener('pagehide', () => {
+    if (persistenceSuspended) return;
     try {
       localStorage.setItem(key, JSON.stringify(store.get()));
     } catch {
