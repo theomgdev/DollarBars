@@ -100,6 +100,7 @@ uzaklaşırsınız.
 | İzleme listesi | Canlı fiyat, 24 saatlik değişim ve ciro ile listeler. Satırlar sürüklenerek sıralanır | `W` |
 | Komut paleti | Tüm piyasalar ve tüm komutlar tek arama kutusunda | `Ctrl` `K` |
 | Yedek | Tüm scriptleri, çizimleri, alarmları, izleme listelerini, kâğıt hesabı ve düzeni tek dosyaya kaydeder, istediğiniz tarayıcıda geri yükler | Settings |
+| Uygulama olarak kur | Site tarayıcı menüsünden kurulup kendi penceresinde açılır. Kendi dosyaları önbelleğe alınır, ağ yokken de açılır; piyasa verisi asla önbelleğe alınmaz | Tarayıcı menüsü → Yükle |
 | Script bağlantısı | Bir scripti bağlantının içine koyar (sıkıştırılmış, `#` işaretinden sonra; hiçbir sunucu görmez). Bağlantıyı açan kişi eklemeden önce kodu okur | Script editörü → Copy link |
 
 ### Bir dakikada scriptler

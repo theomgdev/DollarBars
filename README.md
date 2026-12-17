@@ -122,6 +122,7 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 | Watchlist | Lists with live last price, 24 h change and turnover. Drag rows to reorder | `W` |
 | Command palette | Every market and every command in one search box | `Ctrl` `K` |
 | Backup | Saves every script, drawing, alert, watchlist, paper account and layout to one file, and restores it in any browser | Settings |
+| Install as an app | The site can be installed from the browser's menu and opens in its own window. Its own files are cached so it opens without a network; market data is never cached by the worker | Browser menu → Install |
 | Script links | Puts a script inside a link (compressed, after the `#`, so no server ever sees it). The person who opens it reads the code before adding it | Script editor → Copy link |
 
 ### Scripts in one minute
