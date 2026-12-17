@@ -7,6 +7,7 @@ import { runtimes, workspace, type DockTab } from '../state/workspace';
 import { SidePanel } from './SidePanel';
 import { Icon, type IconName } from './Icon';
 import { Watchlist } from './dock/Watchlist';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const TradePanel = lazy(() => import('./dock/TradePanel'));
 const NewsPanel = lazy(() => import('./dock/NewsPanel'));
@@ -106,6 +107,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket,
             <button type="button" className="icon-button" onClick={() => workspace.patch({ dockOpen: false })} aria-label="Close side panel"><Icon name="close" /></button>
           </header>
           <div className="dock-body">
+            <ErrorBoundary area={current.label} compact resetKey={current.id} onClose={() => workspace.patch({ dockOpen: false })}>
             <Suspense fallback={<p className="dock-empty">Loading…</p>}>
               {current.id === 'watchlist' && <Watchlist settings={settings} onOpenMarket={onOpenMarket} onAddMarket={onAddMarket} />}
               {current.id === 'details' && <Details timeZone={timeZone} />}
@@ -115,6 +117,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket,
               {current.id === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
               {current.id === 'objects' && <ObjectsPanel />}
             </Suspense>
+            </ErrorBoundary>
           </div>
         </div>
       )}

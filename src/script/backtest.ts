@@ -39,13 +39,15 @@ class Market {
   /** Latest price known at `time`. */
   mark(time: number): number {
     const at = lastBefore(this.asset.minuteTimes, time);
-    if (at >= 0) return this.asset.minuteCloses[at];
-    return this.asset.minuteOpens[0] ?? NaN;
+    // Before this market's first minute there is no price yet; using a later one would peek ahead.
+    return at >= 0 ? this.asset.minuteCloses[at] : NaN;
   }
   /** Price a decision taken at `time` fills at. */
   fill(time: number, execution: 'next' | 'close'): number {
     if (execution === 'close') return this.mark(time);
-    const at = lastBefore(this.asset.minuteTimes, time) + 1;
+    const before = lastBefore(this.asset.minuteTimes, time);
+    if (before < 0) return NaN;
+    const at = before + 1;
     if (at < this.asset.minuteTimes.length) return this.asset.minuteOpens[at];
     return this.mark(time);
   }
@@ -228,7 +230,7 @@ export function backtest(def: Definition, assets: AssetInput[], inputs: Record<s
       const gross = symbols.reduce((sum, symbol) => sum + Math.abs(targets[symbol] ?? 0), 0);
       const scale = gross > maxLeverage ? maxLeverage / gross : 1;
       const prices = markets.map((market) => market.fill(time, settings.execution));
-      const eqExec = cash + markets.reduce((sum, market, a) => sum + market.qty * prices[a], 0);
+      const eqExec = cash + markets.reduce((sum, market, a) => sum + (market.qty ? market.qty * (Number.isFinite(prices[a]) ? prices[a] : market.mark(time)) : 0), 0);
       symbols.forEach((symbol, a) => {
         if (!(symbol in targets)) return;
         const target = targets[symbol] * scale;
@@ -279,11 +281,19 @@ function buyAndHold(markets: Market[], times: number[], capital: number, fee: nu
   if (!times.length) return [];
   const start = times[0];
   const share = capital / markets.length;
-  const qty = markets.map((market) => {
-    const price = market.mark(start) * (1 + slip);
-    return price > 0 ? (share * (1 - fee)) / price : 0;
-  });
-  return times.map((time) => ({ time, value: markets.reduce((sum, market, a) => sum + qty[a] * market.mark(time), 0) }));
+  // Each market's share is bought at its first known price; until then it waits as cash.
+  const qty = markets.map(() => 0);
+  return times.map((time) => ({
+    time,
+    value: markets.reduce((sum, market, a) => {
+      if (!qty[a]) {
+        const price = market.mark(Math.max(start, time)) * (1 + slip);
+        if (price > 0) qty[a] = (share * (1 - fee)) / price;
+        else return sum + share;
+      }
+      return sum + qty[a] * market.mark(time);
+    }, 0),
+  }));
 }
 
 function drawdowns(equity: Array<{ time: number; value: number }>) {

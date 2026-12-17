@@ -53,8 +53,9 @@ export function SharedScriptDialog() {
         {state.source && (
           <>
             <p>
-              Someone sent you this script inside a link. Read it before you use it: adding it puts it in your script
-              editor, and it runs only when you add it to a chart or test it.
+              Someone sent you this script inside a link. Read it before you use it. Adding it puts it in your script
+              editor, where it is checked in a locked-down sandbox with no network access; it runs on your charts only
+              when you add it to one or test it.
             </p>
             <pre className="shared-code">{state.source}</pre>
             <div className="setting-actions">

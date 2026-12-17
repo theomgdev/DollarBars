@@ -9,10 +9,13 @@ import '@fontsource/ibm-plex-mono/600.css';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary area="DollarBars">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

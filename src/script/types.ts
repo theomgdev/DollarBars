@@ -73,6 +73,8 @@ export interface ScriptMarker {
 export interface ScriptAlert {
   index: number;
   time: number;
+  /** Start of the candle; stays the same while a live candle grows, so it names the alert. */
+  startTime?: number;
   message: string;
 }
 

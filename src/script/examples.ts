@@ -204,10 +204,10 @@ strategy({
   onBar({ use }) {
     const trend = use('Trend rider').weight;
     const panic = use('Buy the panic').weight;
-    // Each part keeps its own view; NaN means it has no opinion yet.
+    // .weight is the position each part holds now (0 when it is out).
     const votes = [trend, panic].filter(Number.isFinite);
     if (!votes.length) return;
-    return votes.reduce((a, b) => a + b, 0) / 2;
+    return votes.reduce((a, b) => a + b, 0) / votes.length;
   },
 });
 `,

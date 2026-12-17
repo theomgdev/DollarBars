@@ -41,7 +41,7 @@ const TRADE_ROWS: Row[] = [
   { label: 'Won', hint: 'Share of closed trades that made money.', get: (m) => m.winRate, format: (v) => `${v.toFixed(0)}%` },
   { label: 'Profit factor', hint: 'Money won divided by money lost.', get: (m) => m.profitFactor, format: plain(2) },
   { label: 'Average trade', hint: 'Mean return of a closed trade.', get: (m) => m.avgTrade, format: (v) => formatPercent(v, 2) },
-  { label: 'Fees paid', hint: 'Commission and slippage, in account currency.', get: (m) => m.fees, format: (v) => formatNotional(v) },
+  { label: 'Fees paid', hint: 'Commission, in account currency. Slippage is already in the fill prices.', get: (m) => m.fees, format: (v) => formatNotional(v) },
   { label: 'Turnover', hint: 'Money traded, as multiples of the starting capital.', get: (m) => m.turnover, format: (v) => `${v.toFixed(1)}×` },
 ];
 

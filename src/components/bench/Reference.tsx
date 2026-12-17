@@ -41,7 +41,7 @@ export function Reference() {
         {TA.map(([term, text]) => (<div key={term}><dt>{term}</dt><dd><code>{text}</code></dd></div>))}
       </dl>
       <h5>Building blocks</h5>
-      <p className="bench-note"><code>use('rsi', &#123; length: 7 &#125;).value</code> reads a built-in. <code>use('Trend rider').weight</code> reads another strategy's wish, so one strategy can combine others.</p>
+      <p className="bench-note"><code>use('rsi', &#123; length: 7 &#125;).value</code> reads a built-in. <code>use('Trend rider').weight</code> is the position another strategy holds now (its last wish; 0 when out), and <code>.signal</code> is what it returned on this candle, so one strategy can combine others. Call <code>ta</code> and <code>use()</code> before any <code>if</code>: they must run in the same order on every candle.</p>
     </div>
   );
 }

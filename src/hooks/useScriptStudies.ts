@@ -50,6 +50,9 @@ function label(meta: ScriptMeta, ref: StudyRef): string {
 }
 
 /** Runs the scripts placed on charts over one pane's candles, off the main thread. */
+/** Studies that ran out of time, by code and inputs. */
+const stalled = new Map<string, ScriptError>();
+
 export function useScriptStudies(paneId: string, instrument: Instrument, bars: DollarBar[]) {
   const state = useStore(scripts);
   const studies = state.studies;
@@ -78,7 +81,16 @@ export function useScriptStudies(paneId: string, instrument: Instrument, bars: D
       for (const ref of visible) {
         const script = findScript(ref.scriptId);
         if (!script) continue;
+        // A study that ran out of time once isn't rerun on every tick until its code or inputs change,
+        // so it can't keep a core busy and hold up the other studies and bots.
+        const signature = `${script.source}\u0000${JSON.stringify(ref.inputs ?? {})}`;
+        const stall = stalled.get(signature);
+        if (stall) {
+          next[ref.uid] = { error: stall };
+          continue;
+        }
         const response = await studyWorker.run({ source: script.source, library, inputs: ref.inputs, assets: [asset], mode: 'indicator' }, 8_000);
+        if (response.error && response.elapsed >= 7_000) stalled.set(signature, { ...response.error, message: `${response.error.message} It stays off until you change the script or its inputs.` });
         if (cancelled) return;
         next[ref.uid] = response.error || !response.meta || !response.outputs?.[0]
           ? { error: response.error ?? { message: 'The script returned nothing.' } }
@@ -93,7 +105,7 @@ export function useScriptStudies(paneId: string, instrument: Instrument, bars: D
         const seen = heard.get(id) ?? new Set<string>();
         heard.set(id, seen);
         for (const alert of value.output.alerts ?? []) {
-          const tag = `${alert.time}:${alert.message}`;
+          const tag = `${alert.startTime ?? alert.time}:${alert.message}`;
           if (seen.has(tag)) continue;
           seen.add(tag);
           if (!first && alert.index >= current.length - 3) {

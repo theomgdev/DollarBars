@@ -1,6 +1,8 @@
 /** Runs scripts in a Web Worker; a run that hangs is stopped by replacing the worker. */
 import type { DollarBar, MinuteCandle } from '../domain/types';
 import type { AssetInput, RunRequest, RunResponse, ScriptBar } from './types';
+// Inline: the worker starts from a blob, so it runs under the page's content security policy.
+import ScriptWorkerScript from './worker?worker&inline';
 
 const MINUTE = 60_000;
 
@@ -10,7 +12,7 @@ class ScriptWorker {
   private next = 1;
 
   private spawn(): Worker {
-    this.worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    this.worker ??= new ScriptWorkerScript();
     return this.worker;
   }
 
@@ -19,24 +21,31 @@ class ScriptWorker {
     const job = this.queue.then(() => new Promise<RunResponse>((resolve) => {
       const id = this.next++;
       const worker = this.spawn();
+      // Every listener is removed when the run ends: a listener left behind would keep this run's
+      // candles alive for as long as the worker lives.
+      const finish = (response: RunResponse, kill: boolean) => {
+        clearTimeout(timer);
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        if (kill) {
+          worker.terminate();
+          if (this.worker === worker) this.worker = undefined;
+        }
+        resolve(response);
+      };
       const timer = setTimeout(() => {
-        worker.terminate();
-        this.worker = undefined;
-        resolve({ id, logs: [], elapsed: timeoutMs, error: { message: `The script didn't finish in ${Math.round(timeoutMs / 1000)} s and was stopped. Look for a loop that never ends.` } });
+        finish({ id, logs: [], elapsed: timeoutMs, error: { message: `The script didn't finish in ${Math.round(timeoutMs / 1000)} s and was stopped. Look for a loop that never ends.` } }, true);
       }, timeoutMs);
       const onMessage = (event: MessageEvent<RunResponse>) => {
         if (event.data.id !== id) return;
-        clearTimeout(timer);
-        worker.removeEventListener('message', onMessage);
-        resolve(event.data);
+        finish(event.data, false);
+      };
+      const onError = (event: ErrorEvent) => {
+        event.preventDefault();
+        finish({ id, logs: [], elapsed: 0, error: { message: event.message || 'The script worker failed to start.' } }, true);
       };
       worker.addEventListener('message', onMessage);
-      worker.addEventListener('error', (event) => {
-        clearTimeout(timer);
-        this.worker?.terminate();
-        this.worker = undefined;
-        resolve({ id, logs: [], elapsed: 0, error: { message: event.message || 'The script worker failed to start.' } });
-      }, { once: true });
+      worker.addEventListener('error', onError);
       worker.postMessage({ ...request, id, budget: Math.max(1_000, timeoutMs - 1_000) });
     }));
     this.queue = job.catch(() => undefined);

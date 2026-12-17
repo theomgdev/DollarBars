@@ -32,6 +32,7 @@ import { startBotEngine } from './state/bots';
 import { startAlertEngine, useAlertFeed } from './state/alerts';
 import { startNewsEngine } from './state/news';
 import { Toasts } from './components/Toasts';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles/app.css';
 import './styles/shell.css';
 
@@ -327,6 +328,7 @@ export default function App() {
         <div className="center">
           <div ref={stageRef} className={`stage grid-${ws.layout}`}>
             {panes.map((pane) => (
+              <ErrorBoundary key={pane.id} area="This chart" resetKey={`${pane.instrument.provider}:${pane.instrument.symbol}:${pane.windowDays}:${pane.multiplier}`}>
               <ChartPane
                 key={pane.id}
                 view={pane}
@@ -340,12 +342,15 @@ export default function App() {
                 onOpenCompare={openCompare}
                 registerChart={registerChart}
               />
+              </ErrorBoundary>
             ))}
           </div>
           {ws.drawerOpen && (
-            <Suspense fallback={<div className="drawer-loading">Loading…</div>}>
-              <Drawer />
-            </Suspense>
+            <ErrorBoundary area="This panel" onClose={() => workspace.patch({ drawerOpen: false })} resetKey={ws.drawerTab}>
+              <Suspense fallback={<div className="drawer-loading">Loading…</div>}>
+                <Drawer />
+              </Suspense>
+            </ErrorBoundary>
           )}
         </div>
         <Dock

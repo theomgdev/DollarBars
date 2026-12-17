@@ -26,6 +26,36 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await new Response(output).arrayBuffer());
 }
 
+/** Inflates at most `limit` bytes, so a tiny link can't unpack into gigabytes before it is checked. */
+async function inflateCapped(bytes: Uint8Array, limit: number): Promise<Uint8Array> {
+  if (bytes.length > limit) throw new Error('That script is too long to open from a link.');
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new Error('That script link is damaged.');
+    }
+    if (chunk.done) break;
+    size += chunk.value.length;
+    if (size > limit) {
+      reader.cancel().catch(() => undefined);
+      throw new Error('That script is too long to open from a link.');
+    }
+    parts.push(chunk.value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
 const canCompress = () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
 
 /** "z" + deflated text where the browser can compress, "p" + plain text otherwise. */
@@ -41,7 +71,7 @@ export async function decodeScript(payload: string): Promise<string> {
   let text: string;
   if (kind === 'z') {
     if (!canCompress()) throw new Error('This browser cannot open compressed script links.');
-    text = new TextDecoder().decode(await pipe(bytes, new DecompressionStream('deflate-raw')));
+    text = new TextDecoder().decode(await inflateCapped(bytes, MAX_SHARED_SOURCE * 4));
   } else if (kind === 'p') text = new TextDecoder().decode(bytes);
   else throw new Error('That script link is damaged.');
   if (text.length > MAX_SHARED_SOURCE) throw new Error('That script is too long to open from a link.');

@@ -607,3 +607,11 @@ textarea.draw-text:focus { height: 64px; }
   .replay-row { flex-wrap: wrap; }
   .replay-hint { display: none; }
 }
+
+/* A panel that crashed: says so plainly and offers a way back. */
+.crash { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); max-width: 560px; }
+.crash.compact { padding: 12px 14px; }
+.crash-title { margin: 0; font-weight: 600; color: var(--ink); }
+.crash-text { margin: 0; font-size: 0.86rem; line-height: 1.45; }
+.crash-detail { font-family: var(--mono, 'IBM Plex Mono', monospace); font-size: 0.76rem; color: var(--down); overflow-wrap: anywhere; }
+.crash-actions { display: flex; gap: 8px; margin-top: 4px; }

@@ -14,4 +14,11 @@ describe('script links', () => {
     await expect(decodeScript('xAAAA')).rejects.toThrow('damaged');
     expect(sharedScriptPayload('#other=1')).toBeUndefined();
   });
+
+  it('stops unpacking a link that inflates past the limit', async () => {
+    // 2 MB of one letter compresses to a few kB: a small link, a huge script.
+    const payload = await encodeScript('a'.repeat(2_000_000));
+    expect(payload.length).toBeLessThan(20_000);
+    await expect(decodeScript(payload)).rejects.toThrow('too long');
+  });
 });

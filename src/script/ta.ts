@@ -42,7 +42,7 @@ const len = (value: number, fallback = 14) => Math.max(1, Math.min(5000, Math.ro
 
 export interface TaHost {
   /** State for the next call site on this candle. */
-  slot<T>(make: () => T): T;
+  slot<T>(tag: string, make: () => T): T;
   bar(): ScriptBar;
   /** Index of the candle being evaluated. */
   index(): number;
@@ -52,7 +52,7 @@ export interface TaHost {
 export function createTa(host: TaHost) {
   const sma = (value: number, length: number): number => {
     const n = len(length);
-    const s = host.slot(() => ({ ring: new Ring(n), sum: 0, bad: 0 }));
+    const s = host.slot('sma', () => ({ ring: new Ring(n), sum: 0, bad: 0 }));
     const out = s.ring.push(value);
     if (ok(value)) s.sum += value; else s.bad += 1;
     if (out !== undefined) { if (ok(out)) s.sum -= out; else s.bad -= 1; }
@@ -61,7 +61,7 @@ export function createTa(host: TaHost) {
 
   const smooth = (value: number, length: number, alpha: number): number => {
     const n = len(length);
-    const s = host.slot(() => ({ seed: 0, count: 0, prev: NaN }));
+    const s = host.slot('ema', () => ({ seed: 0, count: 0, prev: NaN }));
     if (!ok(value)) return s.prev;
     if (s.count < n) {
       s.seed += value;
@@ -77,7 +77,7 @@ export function createTa(host: TaHost) {
 
   const wma = (value: number, length: number): number => {
     const n = len(length);
-    const s = host.slot(() => new Ring(n));
+    const s = host.slot('wma', () => new Ring(n));
     s.push(value);
     if (!s.full) return NaN;
     let sum = 0;
@@ -86,7 +86,7 @@ export function createTa(host: TaHost) {
   };
 
   const window = (value: number, length: number) => {
-    const s = host.slot(() => new Ring(len(length)));
+    const s = host.slot('window', () => new Ring(len(length)));
     s.push(value);
     return s;
   };
@@ -110,9 +110,10 @@ export function createTa(host: TaHost) {
 
   /** The value `n` candles ago (as seen by this call). */
   const prev = (value: number, n = 1): number => {
-    const s = host.slot(() => new Ring(len(n, 1) + 1));
+    const back = Math.max(0, Math.min(5000, Math.round(Number.isFinite(n) ? n : 1)));
+    const s = host.slot('prev', () => new Ring(back + 1));
     s.push(value);
-    return s.ago(len(n, 1));
+    return s.ago(back);
   };
   const change = (value: number, n = 1) => value - prev(value, n);
   const roc = (value: number, n = 1) => {
@@ -186,21 +187,21 @@ export function createTa(host: TaHost) {
   };
 
   const cum = (value: number) => {
-    const s = host.slot(() => ({ sum: 0 }));
+    const s = host.slot('cum', () => ({ sum: 0 }));
     if (ok(value)) s.sum += value;
     return s.sum;
   };
 
   /** Candles since `condition` was last true (NaN before it ever was). */
   const barssince = (condition: boolean) => {
-    const s = host.slot(() => ({ last: -1 }));
+    const s = host.slot('barssince', () => ({ last: -1 }));
     if (condition) s.last = host.index();
     return s.last < 0 ? NaN : host.index() - s.last;
   };
 
   /** `value` as it was the last time `condition` held. */
   const valuewhen = (condition: boolean, value: number) => {
-    const s = host.slot(() => ({ v: NaN }));
+    const s = host.slot('valuewhen', () => ({ v: NaN }));
     if (condition) s.v = value;
     return s.v;
   };
@@ -212,7 +213,7 @@ export function createTa(host: TaHost) {
   };
 
   const percentrank = (value: number, length = 100) => {
-    const s = window(value, length);
+    const s = window(value, len(length) + 1);
     if (!s.full) return NaN;
     let below = 0;
     for (let k = 1; k < s.size; k += 1) if (s.ago(k) <= value) below += 1;
@@ -221,7 +222,7 @@ export function createTa(host: TaHost) {
 
   const correlation = (a: number, b: number, length = 20) => {
     const n = len(length);
-    const s = host.slot(() => ({ a: new Ring(n), b: new Ring(n) }));
+    const s = host.slot('correlation', () => ({ a: new Ring(n), b: new Ring(n) }));
     s.a.push(a);
     s.b.push(b);
     if (!s.a.full) return NaN;
@@ -311,4 +312,4 @@ export function createTa(host: TaHost) {
 }
 
 export type Ta = ReturnType<typeof createTa>;
-export const TA_FUNCTIONS = Object.keys(createTa({ slot: (make) => make(), bar: () => ({}) as ScriptBar, index: () => 0 }));
+export const TA_FUNCTIONS = Object.keys(createTa({ slot: (_tag, make) => make(), bar: () => ({}) as ScriptBar, index: () => 0 }));

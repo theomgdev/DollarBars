@@ -162,3 +162,59 @@ describe('bundled examples', () => {
     });
   }
 });
+
+describe('DollarScript hardening (QA)', () => {
+  it('turns odd metadata into plain values the page can show', () => {
+    const out = run(`indicator({ name: { x: 1 }, description: {}, inputs: { a: { default: 3, label: {}, options: 'abc' }, b: { default: {} }, c: 'text' },
+      plots: { p: { label: [], color: 5, style: 'weird', width: 9 } }, levels: [1, 'x', NaN], onBar() { return 1; } })`, [asset('X', wave(20))]);
+    expect(out.error).toBeUndefined();
+    const meta = out.meta!;
+    expect(meta.name).toBe('My indicator');
+    expect(meta.description).toBeUndefined();
+    expect(meta.inputs.a).toEqual({ default: 3, label: undefined, min: undefined, max: undefined, step: undefined, options: undefined });
+    expect(meta.inputs.b).toBeUndefined();
+    expect(meta.inputs.c.default).toBe('text');
+    expect(meta.plots[0]).toEqual({ key: 'p', label: 'p', color: '5', style: undefined, width: undefined });
+    expect(meta.levels).toEqual([1]);
+  });
+
+  it('names ta calls that change order between candles', () => {
+    const out = run(`indicator({ name: 'x', onBar({ bar, ta, i }) { if (i % 2) return ta.ema(bar.close, 5); return ta.sma(bar.close, 5); } })`, [asset('X', wave(20))]);
+    expect(out.error?.message).toContain('ta.ema() ran where ta.sma() ran before');
+  });
+
+  it('caps the number of plotted lines', () => {
+    const out = run(`indicator({ name: 'x', onBar({ i }) { const o = {}; o['k' + i] = 1; return o; } })`, [asset('X', wave(200))]);
+    expect(out.error?.message).toContain('more than 64 lines');
+  });
+
+  it('ta.prev(x, 0) is the value itself', () => {
+    const out = run(`indicator({ name: 'x', onBar({ bar, ta }) { return { a: ta.prev(bar.close, 0) - bar.close }; } })`, [asset('X', wave(20))]);
+    expect(out.outputs![0].series.a[10]).toBe(0);
+  });
+
+  it('a strategy used as a part reports the position it holds, not NaN', () => {
+    const library = { Once: `strategy({ name: 'Once', onBar({ i }) { if (i === 5) return 1; if (i === 15) return 0; } })` };
+    const out = run(`indicator({ name: 'x', onBar({ use }) { const part = use('Once'); return { w: part.weight, s: part.signal }; } })`, [asset('X', wave(30))], 'indicator', library);
+    expect(out.error).toBeUndefined();
+    const w = out.outputs![0].series.w;
+    expect(w[4]).toBe(0);
+    expect(w[5]).toBe(1);
+    expect(w[10]).toBe(1);
+    expect(w[15]).toBe(0);
+    expect(Number.isNaN(out.outputs![0].series.s[10])).toBe(true);
+  });
+
+  it('a market with no history yet is not traded at a later price', () => {
+    const a = asset('A', wave(100));
+    const late = asset('B', wave(100, 50));
+    // B only starts trading at minute 60.
+    const cut = (arr: Float64Array) => arr.slice(60);
+    const b = { ...late, bars: late.bars.slice(60).map((bar, index) => ({ ...bar, index })), minuteTimes: cut(late.minuteTimes), minuteOpens: cut(late.minuteOpens), minuteCloses: cut(late.minuteCloses) };
+    const out = run(`strategy({ name: 'x', universe: ['A', 'B'], onTicker() { return 1; }, onPortfolio() { return { B: 1 }; } })`, [a, b], 'backtest');
+    expect(out.error).toBeUndefined();
+    const fills = out.backtest!.fills.filter((fill) => fill.symbol === 'B');
+    expect(fills.length).toBeGreaterThan(0);
+    expect(fills[0].time).toBeGreaterThanOrEqual(60 * MIN);
+  });
+});

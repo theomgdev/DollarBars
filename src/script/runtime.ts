@@ -106,31 +106,76 @@ export function describeError(error: unknown, index?: number): ScriptError {
   return { message, index, ...locate(error) };
 }
 
-function normalizeInputs(raw: Record<string, unknown> | undefined): Record<string, InputSpec> {
+const text = (value: unknown, max = 200): string | undefined => {
+  if (value === undefined || value === null) return undefined;
+  const out = typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined;
+  return out === undefined ? undefined : out.slice(0, max);
+};
+const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+const STYLES = new Set(['line', 'histogram', 'dots']);
+const MARKER_POSITIONS = new Set(['aboveBar', 'belowBar', 'inBar']);
+const MARKER_SHAPES = new Set(['arrowUp', 'arrowDown', 'circle', 'square']);
+/** Most plots a script may draw; each one is a full-length series. */
+export const MAX_PLOTS = 64;
+
+function cleanDefault(value: unknown): InputValue | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') return value.slice(0, 200);
+  return undefined;
+}
+
+/** Script metadata reaches the page's own UI, so every field is checked and turned into plain values here. */
+function normalizeInputs(raw: unknown): Record<string, InputSpec> {
   const out: Record<string, InputSpec> = {};
-  for (const [key, value] of Object.entries(raw ?? {})) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>).slice(0, 40)) {
     if (value && typeof value === 'object' && 'default' in (value as object)) {
-      const spec = value as InputSpec;
-      out[key] = { ...spec, default: spec.default };
-    } else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') {
-      out[key] = { default: value };
+      const spec = value as Record<string, unknown>;
+      const fallback = cleanDefault(spec.default);
+      if (fallback === undefined) continue;
+      const options = Array.isArray(spec.options) ? spec.options.map((item) => text(item) ?? '').filter(Boolean).slice(0, 50) : undefined;
+      out[key] = {
+        default: fallback,
+        label: text(spec.label, 80),
+        min: num(spec.min),
+        max: num(spec.max),
+        step: num(spec.step),
+        options: options?.length ? options : undefined,
+      };
+    } else {
+      const fallback = cleanDefault(value);
+      if (fallback !== undefined) out[key] = { default: fallback };
     }
   }
   return out;
 }
 
+function cleanPlot(key: unknown, value: Record<string, unknown>): PlotSpec | undefined {
+  const name = text(key, 60);
+  if (!name) return undefined;
+  const style = typeof value.style === 'string' && STYLES.has(value.style) ? value.style as PlotSpec['style'] : undefined;
+  const width = value.width === 1 || value.width === 2 || value.width === 3 ? value.width : undefined;
+  return { key: name, label: text(value.label, 60) ?? name, color: text(value.color, 40), style, width };
+}
+
 function normalizePlots(raw: unknown): PlotSpec[] {
   if (!raw) return [];
+  const out: Array<PlotSpec | undefined> = [];
   if (Array.isArray(raw)) {
-    return raw.map((item) => (typeof item === 'string' ? { key: item, label: item } : { label: String(item.key), ...item }));
+    for (const item of raw) out.push(typeof item === 'string' ? cleanPlot(item, {}) : item && typeof item === 'object' ? cleanPlot((item as Record<string, unknown>).key, item as Record<string, unknown>) : undefined);
+  } else if (typeof raw === 'object') {
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      out.push(typeof value === 'string' ? cleanPlot(key, { color: value }) : value && typeof value === 'object' ? cleanPlot(key, value as Record<string, unknown>) : cleanPlot(key, {}));
+    }
   }
-  if (typeof raw === 'object') {
-    return Object.entries(raw as Record<string, Partial<PlotSpec> | string>).map(([key, value]) => (
-      typeof value === 'string' ? { key, label: key, color: value } : { key, label: value.label ?? key, ...value }
-    ));
-  }
-  return [];
+  return out.filter((item): item is PlotSpec => Boolean(item)).slice(0, MAX_PLOTS);
 }
+
+const positive = (value: unknown, fallback: number): number => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
 
 /** Runs a script's top level and returns what it declared. */
 export function compile(source: string): Definition {
@@ -139,19 +184,19 @@ export function compile(source: string): Definition {
     if (!spec || typeof spec !== 'object') throw new ScriptFailure({ message: `${kind}() needs an object, like ${kind}({ name: 'My script', onBar(ctx) { … } }).` });
     const meta: ScriptMeta = {
       kind,
-      name: String(spec.name ?? (kind === 'indicator' ? 'My indicator' : 'My strategy')),
-      description: spec.description,
-      placement: spec.placement ?? (spec.overlay ? 'price' : kind === 'strategy' ? 'price' : 'pane'),
+      name: text(spec.name, 80) || (kind === 'indicator' ? 'My indicator' : 'My strategy'),
+      description: text(spec.description, 600),
+      placement: spec.placement === 'price' || spec.placement === 'pane' ? spec.placement : spec.overlay || kind === 'strategy' ? 'price' : 'pane',
       inputs: normalizeInputs(spec.inputs),
       plots: normalizePlots(spec.plots),
-      levels: Array.isArray(spec.levels) ? spec.levels.filter(Number.isFinite) : undefined,
-      range: Array.isArray(spec.range) && spec.range.length === 2 ? spec.range : undefined,
-      universe: Array.isArray(spec.universe) ? spec.universe.map((item) => String(item).toUpperCase()) : [],
+      levels: Array.isArray(spec.levels) ? spec.levels.filter((level: unknown) => typeof level === 'number' && Number.isFinite(level)).slice(0, 20) : undefined,
+      range: Array.isArray(spec.range) && spec.range.length === 2 && spec.range.every((v: unknown) => typeof v === 'number' && Number.isFinite(v)) ? [spec.range[0], spec.range[1]] : undefined,
+      universe: Array.isArray(spec.universe) ? spec.universe.map((item: unknown) => (text(item, 30) ?? '').toUpperCase()).filter(Boolean).slice(0, 30) : [],
       execution: spec.execution === 'close' ? 'close' : 'next',
-      feeBps: Number(spec.feeBps ?? spec.fee ?? 10),
-      slippageBps: Number(spec.slippageBps ?? spec.slippage ?? 2),
-      initialCapital: Number(spec.initialCapital ?? spec.capital ?? 10_000),
-      maxLeverage: Number(spec.maxLeverage ?? spec.leverage ?? 1),
+      feeBps: positive(spec.feeBps ?? spec.fee, 10),
+      slippageBps: positive(spec.slippageBps ?? spec.slippage, 2),
+      initialCapital: positive(spec.initialCapital ?? spec.capital, 10_000) || 10_000,
+      maxLeverage: positive(spec.maxLeverage ?? spec.leverage, 1) || 1,
     };
     const fn = kind === 'indicator' ? spec.onBar : spec.onBar ?? spec.onTicker;
     if (typeof fn !== 'function') {
@@ -228,7 +273,7 @@ export class Instance {
   current: Record<string, number> = {};
   position = 0;
   equity = 0;
-  private slots: unknown[] = [];
+  private slots: Array<{ tag: string; value: unknown }> = [];
   private cursor = 0;
   private at = -1;
   private ta: Ta;
@@ -237,12 +282,7 @@ export class Instance {
     this.inputs = inputValues(def.meta, given);
     for (const plot of def.meta.plots) this.addPlot(plot);
     this.ta = createTa({
-      slot: <T>(make: () => T): T => {
-        const index = this.cursor;
-        this.cursor += 1;
-        if (index >= this.slots.length) this.slots.push(make());
-        return this.slots[index] as T;
-      },
+      slot: <T>(tag: string, make: () => T): T => this.take(`ta.${tag}`, make),
       bar: () => this.bars[this.at],
       index: () => this.at,
     });
@@ -253,6 +293,21 @@ export class Instance {
         throw new ScriptFailure(describeError(error));
       }
     }
+  }
+
+  /** State for the next ta/use call on this candle; calls must come in the same order on every candle. */
+  private take<T>(tag: string, make: () => T): T {
+    const index = this.cursor;
+    this.cursor += 1;
+    if (index >= this.slots.length) {
+      this.slots.push({ tag, value: make() });
+    } else if (this.slots[index].tag !== tag) {
+      throw new ScriptFailure({
+        message: `On this candle ${tag}() ran where ${this.slots[index].tag}() ran before. ta and use() calls must run in the same order on every candle, so call them before any if, and use the results inside it.`,
+        index: this.at,
+      });
+    }
+    return this.slots[index].value as T;
   }
 
   get kind() {
@@ -273,7 +328,14 @@ export class Instance {
     let number = NaN;
     if (typeof value === 'number') number = value;
     else if (typeof value === 'boolean') number = value ? 1 : 0;
-    if (!this.series[key]) this.addPlot({ key, label: options?.label ?? key, ...options });
+    if (!this.series[key]) {
+      if (this.plots.length >= MAX_PLOTS) {
+        throw new ScriptFailure({ message: `The script draws more than ${MAX_PLOTS} lines (the latest is "${key.slice(0, 40)}"). Return fewer keys.`, index: this.at });
+      }
+      const spec = cleanPlot(key, options && typeof options === 'object' ? options as Record<string, unknown> : {});
+      if (!spec) return;
+      this.addPlot(spec);
+    }
     this.series[key][this.at] = Number.isFinite(number) ? number : NaN;
     this.current[key] = this.series[key][this.at];
   }
@@ -306,11 +368,12 @@ export class Instance {
       plot: (key, value, options) => this.record(String(key), value, options),
       mark: (text, options) => {
         this.markers.push({
-          index: i, time: bar.time, text, color: options?.color,
-          position: options?.position ?? 'aboveBar', shape: options?.shape ?? (options?.position === 'belowBar' ? 'arrowUp' : 'arrowDown'),
+          index: i, time: bar.time, text: String(text ?? '').slice(0, 40), color: typeof options?.color === 'string' ? options.color.slice(0, 40) : undefined,
+          position: MARKER_POSITIONS.has(options?.position as string) ? options!.position! : 'aboveBar',
+          shape: MARKER_SHAPES.has(options?.shape as string) ? options!.shape! : (options?.position === 'belowBar' ? 'arrowUp' : 'arrowDown'),
         });
       },
-      alert: (message) => this.alerts.push({ index: i, time: bar.time, message: String(message) }),
+      alert: (message) => this.alerts.push({ index: i, time: bar.time, startTime: bar.startTime, message: String(message).slice(0, 300) }),
       use: (name, inputs) => this.use(name, inputs),
       log: (...values) => this.env.log(`[${this.symbol} #${i}] ${values.map(fmt).join(' ')}`),
     };
@@ -344,10 +407,7 @@ export class Instance {
   }
 
   private slotFor(name: string, inputs?: Record<string, InputValue>) {
-    // Call sites share the ta slot counter, so use() inside an if block shifts like ta does.
-    const index = this.cursor;
-    this.cursor += 1;
-    if (index >= this.slots.length) {
+    return this.take(`use('${name}')`, () => {
       if (this.env.stack.includes(name) || this.env.stack.length > 8) {
         throw new ScriptFailure({ message: `use('${name}') calls itself in a loop: ${[...this.env.stack, name].join(' → ')}.`, index: this.at });
       }
@@ -359,22 +419,31 @@ export class Instance {
         for (const param of def.params) params[param.key] = Number(inputs?.[param.key] ?? param.default);
         let computed: Record<string, number[]> | undefined;
         const bars = this.bars;
-        this.slots.push((at: number) => {
+        return (at: number) => {
           computed ??= def.compute(toDollarBars(bars), params);
           const out: Record<string, number> = {};
           for (const [key, values] of Object.entries(computed)) out[key] = values[at];
           return out;
-        });
-      } else {
-        const child = new Instance(found, this.bars, this.symbol, inputs, { ...this.env, stack: [...this.env.stack, name] });
-        this.slots.push((at: number) => {
-          child.position = this.position;
-          child.equity = this.equity;
-          return child.runTo(at);
-        });
+        };
       }
-    }
-    return this.slots[index] as (at: number) => Record<string, number>;
+      const child = new Instance(found, this.bars, this.symbol, inputs, { ...this.env, stack: [...this.env.stack, name] });
+      if (child.kind === 'indicator') return (at: number) => child.runTo(at);
+      // A strategy used as a building block keeps its own position: the weight it last asked for.
+      // Returning nothing means "keep what I have", so .weight is that held weight, not NaN.
+      let held = 0;
+      let heldAt = -1;
+      return (at: number) => {
+        while (heldAt < at) {
+          child.position = held;
+          child.equity = this.equity;
+          child.runTo(heldAt + 1);
+          heldAt += 1;
+          const asked = child.weights[heldAt];
+          if (Number.isFinite(asked)) held = asked;
+        }
+        return { ...child.current, weight: held, signal: child.weights[at] };
+      };
+    });
   }
 
   output(): SeriesOutput {
