@@ -62,7 +62,7 @@ export default {
     try {
       target = new URL(raw || '');
     } catch {
-      return new Response('Pass the Yahoo address as ?url=', { status: 400, headers });
+      return new Response('Pass the address to fetch as ?url=', { status: 400, headers });
     }
     const paths = ALLOWED[target.host];
     const extra = feedHosts(env).includes(target.host.toLowerCase());
@@ -71,10 +71,15 @@ export default {
     }
 
     const upstream = await fetch(target.toString(), {
+      // A redirect could lead off the allowed list, so it is passed back instead of followed.
+      redirect: 'manual',
       headers: { 'User-Agent': 'Mozilla/5.0 (DollarBars proxy)', Accept: 'application/json, application/rss+xml, application/atom+xml, text/xml;q=0.9, */*;q=0.5' },
       // Headlines change slowly; prices don't.
       cf: { cacheTtl: extra || /rss|feed|gdelt/.test(target.host + target.pathname) ? 120 : 15, cacheEverything: true },
     });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return new Response('The source redirected elsewhere; only the listed endpoints are proxied', { status: 502, headers });
+    }
     const response = new Response(upstream.body, upstream);
     for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
     response.headers.delete('set-cookie');

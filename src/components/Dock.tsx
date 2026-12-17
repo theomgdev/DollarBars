@@ -61,7 +61,16 @@ function Details({ timeZone }: { timeZone: TimeZoneMode }) {
 }
 
 export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket, onOpenSettings }: DockProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  // On a phone the panel opens below the chart, off screen: bring it into view when the person picks one.
+  useEffect(() => {
+    if (!open || !picked.current) return;
+    picked.current = false;
+    if (window.matchMedia('(max-width: 860px)').matches) (panelRef.current?.parentElement ?? panelRef.current)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [open, tab]);
   const choose = useCallback((next: DockTab) => {
+    picked.current = true;
     const ws = workspace.get();
     if (ws.dockOpen && ws.dockTab === next) workspace.patch({ dockOpen: false });
     else workspace.patch({ dockOpen: true, dockTab: next });
@@ -100,7 +109,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket,
   return (
     <aside className={`dock${open ? ' is-open' : ''}`} aria-label="Side panels">
       {open && (
-        <div className="dock-panel">
+        <div className="dock-panel" ref={panelRef}>
           <div className="dock-resize" onPointerDown={onResizeStart} onPointerMove={onResizeMove} onPointerUp={onResizeEnd} onPointerCancel={onResizeEnd} role="separator" aria-orientation="vertical" aria-label="Resize side panel" />
           <header className="dock-head">
             <h2>{current.label}</h2>
@@ -128,6 +137,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket,
             type="button"
             className={`rail-tab${open && item.id === tab ? ' on' : ''}`}
             aria-pressed={open && item.id === tab}
+            aria-label={item.label}
             title={item.key ? `${item.label} (${item.key})` : item.label}
             onClick={() => choose(item.id)}
           >

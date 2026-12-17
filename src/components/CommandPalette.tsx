@@ -34,7 +34,8 @@ function fuzzy(text: string, query: string): number {
   if (t.startsWith(q)) return 0;
   const at = t.indexOf(q);
   if (at >= 0) return at > 0 && /\s/.test(t[at - 1]) ? 0.5 : 1;
-  // Letters in order, like "fitall" → "Fit all candles".
+  // Letters in order, like "fitall" → "Fit all candles". Short queries match too much this way.
+  if (q.length < 4) return Infinity;
   let i = 0;
   for (const char of t) if (char === q[i]) i += 1;
   return i === q.length ? 3 : Infinity;
@@ -94,7 +95,9 @@ export function CommandPalette({ commands, settings, onOpenMarket, onClose }: Pa
       }
     }
     out.sort((a, b) => a.score - b.score);
-    return out.slice(0, 40);
+    // Loose letter-order matches are a fallback: drop them when the words themselves matched something.
+    const close = out.filter((row) => row.score < 2.5);
+    return (close.length ? close : out).slice(0, 40);
   }, [query, commands, known, listed]);
 
   useEffect(() => setActive(0), [query]);

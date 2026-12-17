@@ -84,6 +84,21 @@ export function libraryOf(state = scripts.get()): Record<string, string> {
   return out;
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Names of other scripts that call use(name). */
+export function usersOf(name: string, state = scripts.get(), exceptId?: string): string[] {
+  const call = new RegExp(`\\buse\\s*\\(\\s*(['"\`])${escapeRegExp(name)}\\1`);
+  return listScripts(state).filter((item) => item.id !== exceptId && call.test(item.source)).map((item) => item.name);
+}
+
+/** Other scripts with exactly this name; use() can reach only one of them. */
+export function namesakes(name: string, state = scripts.get(), exceptId?: string): ScriptEntry[] {
+  return listScripts(state).filter((item) => item.id !== exceptId && item.name === name);
+}
+
 function uniqueName(name: string, state: ScriptsState): string {
   const taken = new Set(listScripts(state).map((item) => item.name.toLowerCase()));
   if (!taken.has(name.toLowerCase())) return name;
@@ -126,6 +141,8 @@ export function deleteScript(id: string): void {
     studies: state.studies.filter((item) => item.scriptId !== id),
     openId: state.openId === id ? EXAMPLES[0].id : state.openId,
     strategyId: state.strategyId === id ? undefined : state.strategyId,
+    strategyInputs: Object.fromEntries(Object.entries(state.strategyInputs).filter(([key]) => key !== id)),
+    testSettings: Object.fromEntries(Object.entries(state.testSettings).filter(([key]) => key !== id)),
   }));
 }
 

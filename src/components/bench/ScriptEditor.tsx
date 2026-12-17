@@ -3,7 +3,7 @@ import { studyWorker, toScriptBars } from '../../script/client';
 import { runStrategyTest } from '../../script/tester';
 import type { InputValue } from '../../script/types';
 import {
-  addStudy, createScript, deleteScript, editorStatus, libraryOf, listScripts, removeStudy, saveSource, scripts, testRun, updateStudy,
+  addStudy, createScript, deleteScript, editorStatus, libraryOf, listScripts, namesakes, removeStudy, saveSource, scripts, testRun, updateStudy, usersOf,
 } from '../../state/scripts';
 import { useStore } from '../../state/store';
 import { activePaneView, runtimes, workspace } from '../../state/workspace';
@@ -75,11 +75,24 @@ export default function ScriptEditor() {
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
+  // The name the script had when it was opened, to warn when a rename cuts off scripts that use() it.
+  const [openedName, setOpenedName] = useState({ id: open.id, name: open.name });
   // A different script opened: start its settings and delete prompt fresh.
   useEffect(() => {
     setPendingInputs({});
     setConfirmDelete(false);
+    setOpenedName({ id: open.id, name: open.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open.id]);
+  const currentName = scriptName(draft);
+  const callers = useMemo(() => usersOf(open.name, state, open.id), [open.name, open.id, state]);
+  const formerName = openedName.id === open.id ? openedName.name : open.name;
+  const cutOff = useMemo(
+    () => (!open.example && formerName !== currentName && namesakes(formerName, state, open.id).length === 0 ? usersOf(formerName, state, open.id) : []),
+    [open.example, open.id, formerName, currentName, state],
+  );
+  const twins = useMemo(() => (open.example ? [] : namesakes(currentName, state, open.id)), [open.example, currentName, open.id, state]);
+  const listNames = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
 
   useLiveCheck(draft, open.id);
 
@@ -182,12 +195,15 @@ export default function ScriptEditor() {
             </button>
             {!open.example && (confirmDelete
               ? <>
+                {callers.length > 0 && <span className="delete-warn">{listNames(callers)} {callers.length === 1 ? 'uses' : 'use'} it and will stop working.</span>}
                 <button type="button" className="button danger small" onClick={() => deleteScript(open.id)}>Delete {open.name}</button>
                 <button type="button" className="button ghost small" onClick={() => setConfirmDelete(false)}>Keep</button>
               </>
               : <button type="button" className="icon-button" aria-label={`Delete ${open.name}`} title="Delete" onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>)}
           </div>
         </div>
+        {cutOff.length > 0 && <p className="editor-banner warn" role="status">{listNames(cutOff)} {cutOff.length === 1 ? 'calls' : 'call'} <code>use('{formerName}')</code>. Change it there too, or keep the old name.</p>}
+        {twins.length > 0 && <p className="editor-banner warn" role="status">Another script is also called “{currentName}”, so <code>use('{currentName}')</code> reaches only one of them. Give this one its own name.</p>}
         {open.example && <p className="editor-banner">{open.blurb} Press <strong>Edit a copy</strong> to change it; the copy is saved under your scripts.</p>}
         <div className="editor-code">
           <Suspense fallback={<pre className="code-fallback">{draft}</pre>}>

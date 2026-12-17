@@ -38,6 +38,8 @@
 .editor-state { flex: 1; min-width: 0; color: var(--ink-3); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .editor-state.bad { color: var(--down); }
 .editor-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.editor-banner.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.delete-warn { font-size: 0.78rem; color: var(--ink-2); }
 .editor-banner { margin: 0; padding: 6px 12px; background: var(--accent-soft); color: var(--ink-2); font-size: 0.8rem; border-bottom: 1px solid var(--rule); }
 .editor-code { flex: 1; min-height: 0; position: relative; }
 .code-host { position: absolute; inset: 0; }
@@ -119,9 +121,17 @@ table.trades .num { text-align: right; font-family: var(--mono); }
 .alloc-legend small { color: var(--ink-3); }
 
 @media (max-width: 860px) {
-  .editor-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(260px, 1fr) auto; }
-  .script-list { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 140px; }
-  .editor-side { border-left: 0; border-top: 1px solid var(--rule); max-height: 220px; }
+  /* On a phone the editor stacks and the page scrolls, so nothing is squeezed into the drawer's height. */
+  .editor-shell { grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; }
+  .editor-main { min-height: 0; }
+  .editor-code { flex: none; height: 56dvh; min-height: 300px; }
+  .script-list { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 180px; }
+  .script-new { position: sticky; top: -8px; z-index: 1; background: var(--surface); padding-top: 2px; }
+  .editor-side { border-left: 0; border-top: 1px solid var(--rule); max-height: 320px; }
+  .editor-bar { flex-wrap: wrap; row-gap: 6px; }
+  .editor-title { max-width: none; flex: 1 1 auto; }
+  .editor-state { flex-basis: 100%; order: 3; }
+  .editor-actions { flex-wrap: wrap; order: 4; }
   .editor-foot span:last-child { display: none; }
   .report-grid { grid-template-columns: 1fr; }
   .report-setup { border-right: 0; border-bottom: 1px solid var(--rule); }
