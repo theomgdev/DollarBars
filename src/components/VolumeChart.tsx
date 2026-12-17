@@ -17,7 +17,7 @@ import {
 } from 'lightweight-charts';
 import type { DollarBar } from '../domain/types';
 import type { ComputedIndicator, OutputDef } from '../domain/indicators';
-import { dayKey, formatClock, formatDateTime, formatDay, formatIndicatorValue, formatPrice, type TimeZoneMode } from '../domain/format';
+import { dayKey, formatClock, formatDateTime, formatDay, formatIndicatorValue, formatPercent, formatPrice, type TimeZoneMode } from '../domain/format';
 import { axisTimeToBucket, bucketToAxisTime } from './volumeAxis';
 import type { ChartPalette } from './theme';
 import { barIndexAt, type ChartMarker, type ChartPriceLine, type ChartPrimitive } from './chartTypes';
@@ -108,6 +108,7 @@ function median(values: number[]): number {
 
 function priceFormatFor(format: ComputedIndicator['def']['format'], decimals: number): PriceFormat {
   if (format === 'compact') return { type: 'custom', minMove: 1, formatter: (value: number) => compactFormat.format(value) };
+  if (format === 'percent') return { type: 'custom', minMove: 0.01, formatter: (value: number) => formatPercent(value) };
   // Custom formatters keep thousands separators (92,000.00) on every pane's own axis.
   const places = format === 'fixed' ? 2 : decimals;
   return { type: 'custom', minMove: 10 ** -places, formatter: (value: number) => formatPrice(value, places) };

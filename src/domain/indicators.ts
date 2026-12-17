@@ -31,7 +31,7 @@ export interface OutputDef {
   width?: 1 | 2 | 3;
 }
 
-export type ValueFormat = 'price' | 'fixed' | 'compact';
+export type ValueFormat = 'price' | 'fixed' | 'compact' | 'percent';
 
 export interface IndicatorDef {
   id: string;

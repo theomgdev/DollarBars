@@ -29,6 +29,8 @@ export interface PaneView {
   instrument: Instrument;
   windowDays: number;
   multiplier: number;
+  /** Other markets drawn against this one, on this market's candle clock. */
+  compare?: Instrument[];
 }
 
 export type DockTab = 'watchlist' | 'trade' | 'details' | 'news' | 'alerts' | 'screener' | 'objects';
@@ -54,6 +56,8 @@ function slim(instrument: Instrument): Instrument {
   const { provider, symbol, base, quote, name, assetClass, exchange } = instrument;
   return { provider, symbol, base, quote, name, assetClass, exchange };
 }
+
+export const MAX_COMPARE = 3;
 
 export function newPane(instrument: Instrument, windowDays = 7, multiplier = 1): PaneView {
   return { id: uid('pane'), instrument: slim(instrument), windowDays, multiplier };
@@ -96,6 +100,9 @@ function sanitize(value: Workspace): Workspace {
       instrument: slim(pane.instrument),
       windowDays: WINDOWS.some((item) => item.days === pane.windowDays) ? pane.windowDays : 7,
       multiplier: MULTIPLIERS.includes(pane.multiplier) ? pane.multiplier : 1,
+      compare: Array.isArray(pane.compare)
+        ? pane.compare.filter((item) => item && providerById(item.provider)).slice(0, MAX_COMPARE).map(slim)
+        : undefined,
     }))
     : [];
   const result: Workspace = {
@@ -216,4 +223,19 @@ export const reveal = createStore<{ paneId: string; time: number; seq: number } 
 
 export function revealTime(time: number, paneId = workspace.get().active): void {
   reveal.set({ paneId, time, seq: (reveal.get()?.seq ?? 0) + 1 });
+}
+
+/** Draws another market against a pane's market; the oldest goes when there are already three. */
+export function addCompare(paneId: string, instrument: Instrument): void {
+  const pane = workspace.get().panes.find((item) => item.id === paneId);
+  if (!pane) return;
+  const same = (item: Instrument) => item.provider === instrument.provider && item.symbol === instrument.symbol;
+  if (same(pane.instrument) || pane.compare?.some(same)) return;
+  updatePane(paneId, { compare: [...(pane.compare ?? []), slim(instrument)].slice(-MAX_COMPARE) });
+}
+
+export function removeCompare(paneId: string, symbol?: string): void {
+  const pane = workspace.get().panes.find((item) => item.id === paneId);
+  if (!pane) return;
+  updatePane(paneId, { compare: symbol ? (pane.compare ?? []).filter((item) => `${item.provider}:${item.symbol}` !== symbol) : [] });
 }

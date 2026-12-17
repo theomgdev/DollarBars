@@ -100,8 +100,9 @@ export function pairLabel(item: { base: string; quote: string; symbol: string })
 const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 
 /** An indicator reading: price-like values use the instrument's decimals, oscillators two, totals compact. */
-export function formatIndicatorValue(value: number | undefined, format: 'price' | 'fixed' | 'compact', decimals: number): string {
+export function formatIndicatorValue(value: number | undefined, format: 'price' | 'fixed' | 'compact' | 'percent', decimals: number): string {
   if (value === undefined || !Number.isFinite(value)) return '—';
+  if (format === 'percent') return formatPercent(value);
   if (format === 'compact') return compactNumber.format(value);
   return formatPrice(value, format === 'fixed' ? 2 : decimals);
 }

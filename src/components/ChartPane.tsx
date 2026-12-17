@@ -13,6 +13,11 @@ import type { ChartPalette } from './theme';
 import { dropRuntime, publishRuntime, reveal, setActivePane, updatePane, WINDOWS, type PaneView } from '../state/workspace';
 import { useChartExtras } from '../hooks/useChartExtras';
 import { pushPrice } from '../data/priceHub';
+import { useCompare } from '../hooks/useCompare';
+import { useStore } from '../state/store';
+import { replays } from '../state/replay';
+import { ReplayBar } from './ReplayBar';
+import type { ChartMarker, ChartPriceLine } from './chartTypes';
 
 interface ChartPaneProps {
   view: PaneView;
@@ -24,10 +29,11 @@ interface ChartPaneProps {
   onOpenPicker: (paneId: string) => void;
   onOpenSettings: () => void;
   onIndicatorClick: (uid: string) => void;
+  onOpenCompare: (paneId: string) => void;
   registerChart: (paneId: string, handle: ChartHandle | null) => void;
 }
 
-function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker, onOpenSettings, onIndicatorClick, registerChart }: ChartPaneProps) {
+function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker, onOpenSettings, onIndicatorClick, onOpenCompare, registerChart }: ChartPaneProps) {
   const { instrument, windowDays, multiplier } = view;
   const provider = requireProvider(instrument.provider);
   const providerSettings = useMemo(
@@ -43,14 +49,48 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
   const unit = useMemo(() => peakMinuteNotional(data.candles), [data.candles]);
   const threshold = unit * multiplier;
   const closedBars = useMemo(() => (threshold > 0 ? volumeBars(data.candles, { threshold }) : []), [data.candles, threshold]);
-  const bars = useMemo(() => withLiveMinute(closedBars, data.liveMinute), [closedBars, data.liveMinute]);
-  const builtIn = useMemo(() => computeIndicators(bars, settings.indicators), [bars, settings.indicators]);
+  const liveBars = useMemo(() => withLiveMinute(closedBars, data.liveMinute), [closedBars, data.liveMinute]);
+
+  // Replay shows the past up to a cursor; everything drawn on the chart sees only that much.
+  const replay = useStore(replays, (state) => state[view.id]);
+  const replayCount = replay ? Math.min(replay.count, closedBars.length) : 0;
+  const bars = useMemo(() => (replay ? closedBars.slice(0, replayCount) : liveBars), [replay ? replayCount : -1, closedBars, liveBars]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownClosed = replay ? bars : closedBars;
+  const replayEnd = replay && bars.length ? bars[bars.length - 1].endTime + 59_999 : Infinity;
+
+  const compare = useCompare(instrument, view.compare, windowDays, bars, providerSettings);
+  const builtIn = useMemo(() => {
+    const computed = computeIndicators(bars, settings.indicators);
+    return compare.study ? [...computed, compare.study] : computed;
+  }, [bars, settings.indicators, compare.study]);
   const lastPrice = data.liveMinute?.close ?? data.candles.at(-1)?.close;
   const decimals = useMemo(() => priceDecimals(data.candles.at(-1)?.close ?? instrument.lastPrice ?? 1), [data.candles, instrument.lastPrice]);
   const datasetKey = `${instrument.provider}:${instrument.symbol}:${windowDays}:${multiplier}`;
 
-  const extras = useChartExtras({ paneId: view.id, instrument: shown, bars, closedBars, decimals, lastPrice, palette, active });
+  const extras = useChartExtras({ paneId: view.id, instrument: shown, bars, closedBars: shownClosed, decimals, lastPrice, palette, active });
   const indicators: ComputedIndicator[] = useMemo(() => [...builtIn, ...extras.studies], [builtIn, extras.studies]);
+
+  const markers = useMemo<ChartMarker[]>(() => {
+    if (!replay) return extras.markers;
+    const list = extras.markers.filter((marker) => marker.time <= replayEnd);
+    for (const [index, trade] of replay.trades.entries()) {
+      const color = trade.pnl >= 0 ? palette.up : palette.down;
+      list.push({ id: `practice:in:${index}`, time: trade.entryTime - 60_000, position: trade.side > 0 ? 'belowBar' : 'aboveBar', shape: trade.side > 0 ? 'arrowUp' : 'arrowDown', color: palette.text, size: 0.8 });
+      list.push({ id: `practice:out:${index}`, time: trade.exitTime - 60_000, position: 'aboveBar', shape: 'circle', color, size: 0.6, text: formatPercent(trade.pnl, 1) });
+    }
+    if (replay.position) {
+      const { side, entryTime } = replay.position;
+      list.push({ id: 'practice:open', time: entryTime - 60_000, position: side > 0 ? 'belowBar' : 'aboveBar', shape: side > 0 ? 'arrowUp' : 'arrowDown', color: palette.text, size: 1 });
+    }
+    return list;
+  }, [extras.markers, replay, replayEnd, palette]);
+  const priceLines = useMemo<ChartPriceLine[]>(() => {
+    if (!replay) return extras.priceLines;
+    // Live orders and alerts would sit at today's prices on a chart of the past.
+    return replay.position
+      ? [{ id: 'practice:entry', price: replay.position.entry, color: palette.text, title: replay.position.side > 0 ? 'Practice long' : 'Practice short', style: 'dashed' }]
+      : [];
+  }, [extras.priceLines, replay, palette.text]);
 
   useEffect(() => setHovered(undefined), [datasetKey]);
 
@@ -61,7 +101,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
       provider,
       phase: data.phase,
       candles: data.candles,
-      bars,
+      bars: liveBars,
       threshold,
       unit,
       multiplier,
@@ -74,7 +114,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
       liveError: data.liveError,
       lastUpdate: data.lastUpdate,
     });
-  }, [view.id, shown, provider, data.phase, data.candles, bars, threshold, unit, multiplier, windowDays, decimals, lastPrice, data.liveMinute, hovered, data.liveStatus, data.liveError, data.lastUpdate]);
+  }, [view.id, shown, provider, data.phase, data.candles, liveBars, threshold, unit, multiplier, windowDays, decimals, lastPrice, data.liveMinute, hovered, data.liveStatus, data.liveError, data.lastUpdate]);
   useEffect(() => () => dropRuntime(view.id), [view.id]);
   useEffect(() => {
     if (lastPrice !== undefined) pushPrice(instrument, lastPrice);
@@ -85,6 +125,13 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
     chartRef.current = handle;
     registerChart(view.id, handle);
   }, [registerChart, view.id]);
+
+  const wasReplaying = useRef(false);
+  useEffect(() => {
+    // Entering replay jumps to the cursor; leaving it goes back to the present.
+    if (Boolean(replay) !== wasReplaying.current) requestAnimationFrame(() => chartRef.current?.goLatest());
+    wasReplaying.current = Boolean(replay);
+  }, [replay]);
 
   useEffect(() => reveal.subscribe(() => {
     const request = reveal.get();
@@ -112,6 +159,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
           </button>
           <span className="pane-price">{lastPrice !== undefined ? formatPrice(lastPrice, decimals) : '—'}</span>
           {change !== undefined && <span className={`pane-change ${change >= 0 ? 'up' : 'down'}`}>{formatPercent(change)} <i>{windowInfo.label}</i></span>}
+          {replay && <span className="pane-replay">Replay</span>}
           <span className="pane-size">×{multiplier}</span>
         </header>
       )}
@@ -126,14 +174,17 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
           palette={palette}
           showDuration={settings.showDuration && !compact}
           indicators={indicators}
-          markers={extras.markers}
-          priceLines={extras.priceLines}
+          markers={markers}
+          priceLines={priceLines}
           onHover={setHovered}
-          onIndicatorClick={(uid) => (extras.ownsStudy(uid) ? extras.onStudyClick(uid) : onIndicatorClick(uid))}
+          onIndicatorClick={(uid) => (uid === 'compare' ? onOpenCompare(view.id) : extras.ownsStudy(uid) ? extras.onStudyClick(uid) : onIndicatorClick(uid))}
           onPriceLineDrag={extras.onPriceLineDrag}
           primitives={extras.primitives}
         />
         {extras.overlay}
+        {replay && ready && (
+          <ReplayBar paneId={view.id} active={active} total={closedBars.length} bar={bars[bars.length - 1]} decimals={decimals} timeZone={settings.timeZone} />
+        )}
         {data.phase === 'loading' && <LoadingOverlay instrument={shown} provider={provider} progress={data.progress} rateWait={data.rateWait} onCancel={data.cancel} />}
         {data.phase === 'error' && data.error && (
           <ErrorOverlay error={data.error} provider={provider} instrument={shown} onRetry={data.retry} onPick={() => onOpenPicker(view.id)} onSettings={onOpenSettings} />

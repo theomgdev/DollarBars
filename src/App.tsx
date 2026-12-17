@@ -19,8 +19,11 @@ import { chartPalette } from './components/theme';
 import type { IndicatorInstance } from './domain/indicators';
 import { useStore } from './state/store';
 import {
-  activePaneView, LAYOUTS, MULTIPLIERS, runtimes, setLayout, updatePane, visiblePanes, WINDOWS, workspace, type DockTab,
+  activePaneView, addCompare, LAYOUTS, MULTIPLIERS, removeCompare, runtimes, setActivePane, setLayout, updatePane, visiblePanes, WINDOWS, workspace, type DockTab,
 } from './state/workspace';
+import { replays, startReplay, stopReplay } from './state/replay';
+import { COMPARE_COLORS } from './hooks/useCompare';
+import { Icon } from './components/Icon';
 import { addToWatchlist } from './state/watchlist';
 import { setPriceSettings } from './data/priceHub';
 import { startPaperEngine, usePaperFeed } from './state/paper';
@@ -33,13 +36,14 @@ import './styles/shell.css';
 
 const Drawer = lazy(() => import('./components/Drawer'));
 
-type Panel = 'picker' | 'settings' | 'help' | 'indicators' | 'palette' | 'watch-add';
+type Panel = 'picker' | 'settings' | 'help' | 'indicators' | 'palette' | 'watch-add' | 'compare-add';
 
 export default function App() {
   const ws = useStore(workspace);
   const panes = visiblePanes(ws);
   const view = activePaneView(ws);
   const runtime = useStore(runtimes, (all) => all[view.id]);
+  const replaying = useStore(replays, (all) => Boolean(all[view.id]));
   const [settings, updateSettings, resetSettings] = useSettings();
   const [recents, setRecents] = useState(readRecents);
   const [panel, setPanel] = useState<Panel>();
@@ -139,12 +143,33 @@ export default function App() {
   const setWindow = useCallback((days: number) => updatePane(workspace.get().active, { windowDays: days }), []);
   const setMultiplier = useCallback((value: number) => updatePane(workspace.get().active, { multiplier: value }), []);
 
+  const openCompare = useCallback((paneId?: string) => {
+    if (paneId) setActivePane(paneId);
+    setPanel('compare-add');
+  }, []);
+  /** Starts a replay from the middle of what's on screen, or ends the running one. */
+  const toggleReplay = useCallback(() => {
+    const paneId = workspace.get().active;
+    if (replays.get()[paneId]) {
+      stopReplay(paneId);
+      return;
+    }
+    const closed = (runtimes.get()[paneId]?.bars ?? []).filter((bar) => bar.isComplete).length;
+    if (closed < 2) return;
+    const range = activeChart()?.chart()?.timeScale().getVisibleLogicalRange();
+    const middle = range ? Math.round((range.from + Math.min(range.to, closed)) / 2) : closed - 100;
+    startReplay(paneId, Math.min(closed - 1, Math.max(Math.min(30, closed - 1), middle)));
+  }, [activeChart]);
+
   const commands: Command[] = useMemo(() => [
     { id: 'market', group: 'Chart', label: 'Change market', hint: '/', run: () => openPicker() },
     { id: 'indicators', group: 'Chart', label: 'Indicators', hint: 'I', run: () => openIndicators() },
     { id: 'fit', group: 'Chart', label: 'Fit all candles', hint: 'F', run: () => activeChart()?.fitAll() },
     { id: 'latest', group: 'Chart', label: 'Go to latest candle', hint: 'L', run: () => activeChart()?.goLatest() },
     { id: 'full', group: 'Chart', label: 'Full screen', run: toggleFullscreen },
+    { id: 'replay', group: 'Chart', label: replaying ? 'Leave replay' : 'Replay the past candle by candle', hint: 'R', run: toggleReplay },
+    { id: 'compare', group: 'Chart', label: 'Compare with another market', hint: 'C', run: () => openCompare() },
+    ...(view.compare?.length ? [{ id: 'compare-clear', group: 'Chart', label: 'Stop comparing', run: () => removeCompare(view.id) }] : []),
     ...WINDOWS.map((item) => ({ id: `w${item.days}`, group: 'History', label: `Load ${item.long}`, hint: item.key, run: () => setWindow(item.days) })),
     ...MULTIPLIERS.map((value) => ({ id: `x${value}`, group: 'Candle size', label: `Candle size ${value}× the busiest minute`, run: () => setMultiplier(value) })),
     ...LAYOUTS.map((item) => ({ id: `layout-${item.id}`, group: 'Layout', label: `Layout: ${item.label}`, run: () => setLayout(item.id) })),
@@ -156,7 +181,7 @@ export default function App() {
     { id: 'theme', group: 'Settings', label: `Switch to the ${theme === 'ink' ? 'paper' : 'ink'} theme`, run: () => updateSettings({ theme: theme === 'ink' ? 'paper' : 'ink' }) },
     { id: 'settings', group: 'Settings', label: 'Settings', run: () => setPanel('settings') },
     { id: 'help', group: 'Help', label: 'How to read dollar candles', hint: '?', run: () => setPanel('help') },
-  ], [openPicker, openIndicators, activeChart, toggleFullscreen, setWindow, setMultiplier, instrument, openDock, theme, updateSettings]);
+  ], [openPicker, openIndicators, activeChart, toggleFullscreen, setWindow, setMultiplier, instrument, openDock, theme, updateSettings, replaying, toggleReplay, openCompare, view.compare, view.id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -178,6 +203,8 @@ export default function App() {
       else if (key === 'l' || key === 'L') activeChart()?.goLatest();
       else if (key === 'e' || key === 'E') workspace.patch({ drawerOpen: !workspace.get().drawerOpen || workspace.get().drawerTab !== 'editor', drawerTab: 'editor' });
       else if (key === 'w' || key === 'W') workspace.patch({ dockOpen: true, dockTab: 'watchlist' });
+      else if (key === 'r' || key === 'R') toggleReplay();
+      else if (key === 'c' || key === 'C') openCompare();
       else {
         const choice = WINDOWS.find((item) => item.key === key);
         if (choice && choice.days <= provider.maxHistoryDays) setWindow(choice.days);
@@ -185,7 +212,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panel, provider.maxHistoryDays, openIndicators, openPicker, activeChart, setWindow]);
+  }, [panel, provider.maxHistoryDays, openIndicators, openPicker, activeChart, setWindow, toggleReplay, openCompare]);
 
   const ready = runtime?.phase === 'ready';
   const threshold = runtime?.threshold ?? 0;
@@ -268,6 +295,18 @@ export default function App() {
             : runtime?.phase === 'loading' ? 'Building candles…' : ' '}
         </p>
 
+        <div className="control">
+          <span className="control-legend" aria-hidden="true">Study the past</span>
+          <div className="control-pair">
+            <button type="button" className={`tool${view.compare?.length ? ' is-on' : ''}`} onClick={() => openCompare()} disabled={!ready} title="Draw other markets against this one (key C)" aria-haspopup="dialog">
+              <Icon name="compare" /> Compare{view.compare?.length ? <span className="count">{view.compare.length}</span> : null}
+            </button>
+            <button type="button" className={`tool${replaying ? ' is-on' : ''}`} onClick={toggleReplay} disabled={!ready} title="Hide the future and step through the past (key R)" aria-pressed={replaying}>
+              <Icon name="replay" /> {replaying ? 'Leave replay' : 'Replay'}
+            </button>
+          </div>
+        </div>
+
         <div className="control-actions">
           <LayoutMenu layout={ws.layout} syncSymbol={ws.syncSymbol} syncCrosshair={ws.syncCrosshair} />
           <button type="button" className="tool" onClick={() => activeChart()?.goLatest()} disabled={!ready} title="Key L">Latest</button>
@@ -290,6 +329,7 @@ export default function App() {
                 onOpenPicker={openPicker}
                 onOpenSettings={() => setPanel('settings')}
                 onIndicatorClick={openIndicators}
+                onOpenCompare={openCompare}
                 registerChart={registerChart}
               />
             ))}
@@ -332,6 +372,34 @@ export default function App() {
           }}
           onClose={closePanel}
           onOpenSettings={() => setPanel('settings')}
+        />
+      )}
+      {panel === 'compare-add' && (
+        <InstrumentPicker
+          current={view.instrument}
+          settings={providerSettings}
+          recents={recents}
+          title={`Compare ${pairLabel(instrument)} with`}
+          onPick={(next) => {
+            addCompare(view.id, next);
+            setRecents(pushRecent(next));
+            setPanel(undefined);
+          }}
+          onClose={closePanel}
+          onOpenSettings={() => setPanel('settings')}
+          footer={view.compare?.length ? (
+            <div className="compare-chips">
+              <span>On the chart:</span>
+              {view.compare.map((item, index) => (
+                <button key={`${item.provider}:${item.symbol}`} type="button" className="compare-chip" style={{ ['--chip' as string]: COMPARE_COLORS[index % COMPARE_COLORS.length] }} onClick={() => removeCompare(view.id, `${item.provider}:${item.symbol}`)} title="Take it off the chart">
+                  {pairLabel(item)} <Icon name="close" size={12} />
+                </button>
+              ))}
+              <button type="button" className="button ghost mini" onClick={() => removeCompare(view.id)}>Clear all</button>
+            </div>
+          ) : (
+            <p className="compare-note">Each market is read at the close of this market's dollar candles, so both lines share one money clock. “In step” says how closely each one moves with {instrument.base} candle to candle: 1 together, 0 unrelated, −1 opposite.</p>
+          )}
         />
       )}
       {panel === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={closePanel} />}

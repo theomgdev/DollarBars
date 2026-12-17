@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Instrument, ProviderId } from '../domain/types';
 import { formatNotional, formatPercent, pairLabel } from '../domain/format';
 import { PROVIDERS, providerById, type Provider } from '../data/providers';
@@ -14,6 +14,8 @@ interface PickerProps {
   onOpenSettings: () => void;
   /** Dialog name, when the pick is for something other than the chart. */
   title?: string;
+  /** Extra content above the key hints, such as what is already picked. */
+  footer?: ReactNode;
 }
 
 type ListState = { status: 'idle' | 'loading' | 'ready' | 'error'; items: Instrument[]; error?: string };
@@ -41,7 +43,7 @@ function score(item: Instrument, query: string): number {
 
 const CLASS_LABEL: Record<string, string> = { crypto: 'Crypto', stock: 'Stock', etf: 'ETF', index: 'Index', fx: 'FX', future: 'Future', fund: 'Fund', other: '' };
 
-export function InstrumentPicker({ current, settings, recents, onPick, onClose, onOpenSettings, title }: PickerProps) {
+export function InstrumentPicker({ current, settings, recents, onPick, onClose, onOpenSettings, title, footer }: PickerProps) {
   const [providerId, setProviderId] = useState<ProviderId>(current.provider);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<ListState>({ status: 'idle', items: [] });
@@ -121,10 +123,13 @@ export function InstrumentPicker({ current, settings, recents, onPick, onClose, 
     return source
       .map((item) => ({ item, rank: score(item, trimmed) }))
       .filter((entry) => entry.rank < 9)
-      .sort((a, b) => a.rank - b.rank || (b.item.volume24h ?? 0) - (a.item.volume24h ?? 0))
+      // Volumes are in each pair's own quote currency, so the current market's quote wins a tie.
+      .sort((a, b) => a.rank - b.rank
+        || Number(b.item.quote === current.quote) - Number(a.item.quote === current.quote)
+        || (b.item.volume24h ?? 0) - (a.item.volume24h ?? 0))
       .slice(0, 80)
       .map((entry) => entry.item);
-  }, [list.items, provider, query, remoteSearch]);
+  }, [list.items, provider, query, remoteSearch, current.quote]);
 
   const typed = query.trim().toUpperCase();
   const offerTyped = typed.length >= 1 && !results.some((item) => item.symbol.toUpperCase() === typed);
@@ -259,6 +264,7 @@ export function InstrumentPicker({ current, settings, recents, onPick, onClose, 
             )}
             {remoteSearch && !query.trim() && !setup && <p className="picker-empty">Type a name or ticker to search everything {provider.label} covers.</p>}
           </div>
+          {footer && <div className="picker-extra">{footer}</div>}
           <footer className="picker-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>/</kbd> opens this anywhere</span></footer>
         </section>
       </div>
