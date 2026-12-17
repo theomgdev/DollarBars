@@ -480,8 +480,21 @@ export function makeEnv(library: Record<string, string>, log: (line: string) => 
 }
 
 /** Runs a script over one market's candles. */
-export function runSeries(def: Definition, bars: ScriptBar[], symbol: string, inputs: Record<string, InputValue>, env: Env): SeriesOutput {
+export function runSeries(def: Definition, bars: ScriptBar[], symbol: string, inputs: Record<string, InputValue>, env: Env, equity = 0): SeriesOutput {
   const instance = new Instance(def, bars, symbol, inputs, { ...env, stack: [def.meta.name.toLowerCase()] });
-  instance.runTo(bars.length - 1);
+  if (instance.kind !== 'strategy') {
+    instance.runTo(bars.length - 1);
+    return instance.output();
+  }
+  // Outside a backtest a strategy still sees a position: the weight it last asked for,
+  // so "enter only when flat" logic works on charts and in paper bots.
+  let held = 0;
+  instance.equity = equity;
+  for (let i = 0; i < bars.length; i += 1) {
+    instance.position = held;
+    instance.runTo(i);
+    const asked = instance.weights[i];
+    if (Number.isFinite(asked)) held = asked;
+  }
   return instance.output();
 }

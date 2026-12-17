@@ -178,6 +178,8 @@ export interface RunRequest {
   settings?: Partial<Pick<ScriptMeta, 'execution' | 'feeBps' | 'slippageBps' | 'initialCapital' | 'maxLeverage'>>;
   /** Milliseconds before the run is stopped. */
   budget?: number;
+  /** Account equity a strategy sees outside a backtest (paper bots). */
+  equity?: number;
 }
 
 export interface RunResponse {

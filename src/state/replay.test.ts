@@ -25,4 +25,17 @@ describe('replay', () => {
     expect(practiceResult(trades).total).toBeCloseTo(21, 0);
     expect(practiceResult(trades).wins).toBe(2);
   });
+
+  it('takes no practice call after a peek ahead until the newest candle is back on screen', () => {
+    startReplay('r', 5);
+    stepReplay('r', 3, 20);
+    stepReplay('r', -2, 20);
+    practiceEnter('r', 1, 100, 1);
+    expect(replays.get().r.position).toBeUndefined();
+    stepReplay('r', 2, 20);
+    practiceEnter('r', 1, 100, 10);
+    expect(replays.get().r.position?.entry).toBe(100);
+    practiceExit('r', 120, 5);
+    expect(replays.get().r.trades).toHaveLength(0);
+  });
 });

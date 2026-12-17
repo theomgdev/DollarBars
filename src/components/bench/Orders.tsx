@@ -3,6 +3,7 @@ import { formatDateTime, formatMoney, formatNotional, formatPercent, formatPrice
 import { useQuotes } from '../../data/priceHub';
 import type { Instrument } from '../../domain/types';
 import { equity, grossExposure, openPnl } from '../../trade/paper';
+import { stopAllBots } from '../../state/bots';
 import { cancel, closeAt, currentPrices, paper, resetAccount } from '../../state/paper';
 import { useStore } from '../../state/store';
 import { activePaneView, updatePane, workspace } from '../../state/workspace';
@@ -29,7 +30,8 @@ export default function Orders() {
   const eq = equity(account, prices);
   const positions = Object.values(account.positions);
   const totalOpen = positions.reduce((sum, position) => sum + openPnl(position, prices), 0);
-  const realized = account.trades.reduce((sum, trade) => sum + trade.realized, 0);
+  // Same figure as the journal: closed trades, after fees.
+  const realized = account.trades.reduce((sum, trade) => (trade.closed !== undefined ? sum + trade.realized - trade.fees : sum), 0);
   const fees = account.fills.reduce((sum, fill) => sum + fill.fee, 0);
 
   const setNumber = (field: 'feeBps' | 'slippageBps' | 'leverage', value: string) => {
@@ -51,7 +53,7 @@ export default function Orders() {
         <dl className="orders-sum">
           <div><dt>Equity</dt><dd>{formatMoney(eq)}</dd></div>
           <div><dt>Open P&amp;L</dt><dd className={totalOpen >= 0 ? 'up' : 'down'}>{money(totalOpen)}</dd></div>
-          <div><dt>Closed P&amp;L</dt><dd className={realized >= 0 ? 'up' : 'down'}>{money(realized)}</dd></div>
+          <div title="Trades that have closed, after fees, as in the journal"><dt>Closed P&amp;L</dt><dd className={realized >= 0 ? 'up' : 'down'}>{money(realized)}</dd></div>
           <div><dt>Exposure</dt><dd>{eq > 0 ? `${((grossExposure(account, prices) / eq) * 100).toFixed(0)}%` : '—'}</dd></div>
         </dl>
       </div>
@@ -138,7 +140,7 @@ export default function Orders() {
             <span className="with-suffix"><small>$</small><input id="pa-start" type="number" min={100} step={1000} value={startText} onChange={(event) => setStartText(event.target.value)} /></span>
             {confirmReset ? (
               <>
-                <button type="button" className="button danger small" onClick={() => { resetAccount(Math.max(100, Number(startText) || 10_000)); setConfirmReset(false); }}>Erase positions, orders and journal</button>
+                <button type="button" className="button danger small" onClick={() => { stopAllBots(); resetAccount(Math.max(100, Number(startText) || 10_000)); setConfirmReset(false); }}>Erase positions, orders and journal</button>
                 <button type="button" className="button ghost small" onClick={() => setConfirmReset(false)}>Keep</button>
               </>
             ) : <button type="button" className="button ghost small" onClick={() => setConfirmReset(true)}>Reset account</button>}

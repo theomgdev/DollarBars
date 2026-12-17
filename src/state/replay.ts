@@ -22,6 +22,8 @@ export interface PracticePosition {
 export interface Replay {
   /** How many closed candles are on screen; the next one is hidden until you step. */
   count: number;
+  /** Furthest candle shown so far. Practice calls are only taken there, not after a peek ahead. */
+  reached: number;
   playing: boolean;
   speed: ReplaySpeed;
   position?: PracticePosition;
@@ -32,7 +34,7 @@ export interface Replay {
 export const replays = createStore<Record<string, Replay>>({});
 
 export function startReplay(paneId: string, count: number): void {
-  replays.set((state) => ({ ...state, [paneId]: { count: Math.max(1, Math.round(count)), playing: false, speed: 2, trades: [] } }));
+  replays.set((state) => ({ ...state, [paneId]: { count: Math.max(1, Math.round(count)), reached: Math.max(1, Math.round(count)), playing: false, speed: 2, trades: [] } }));
 }
 
 export function stopReplay(paneId: string): void {
@@ -54,14 +56,19 @@ export function stepReplay(paneId: string, delta: number, total: number): void {
     const current = state[paneId];
     if (!current) return state;
     const count = Math.min(total, Math.max(1, current.count + delta));
-    return { ...state, [paneId]: { ...current, count, playing: current.playing && count < total } };
+    return { ...state, [paneId]: { ...current, count, reached: Math.max(current.reached ?? count, count), playing: current.playing && count < total } };
   });
 }
 
 /** Opens a practice position, or closes the opposite one first. */
+/** True when the screen shows the newest candle reached, so a call can't use a peek at what came next. */
+export function canPractice(replay: Replay): boolean {
+  return replay.count >= (replay.reached ?? replay.count);
+}
+
 export function practiceEnter(paneId: string, side: 1 | -1, price: number, time: number): void {
   const current = replays.get()[paneId];
-  if (!current) return;
+  if (!current || !canPractice(current)) return;
   if (current.position?.side === side) return;
   if (current.position) practiceExit(paneId, price, time);
   patchReplay(paneId, { position: { side, entry: price, entryTime: time } });
@@ -69,7 +76,7 @@ export function practiceEnter(paneId: string, side: 1 | -1, price: number, time:
 
 export function practiceExit(paneId: string, price: number, time: number): void {
   const current = replays.get()[paneId];
-  if (!current?.position) return;
+  if (!current?.position || !canPractice(current) || time < current.position.entryTime) return;
   const { side, entry, entryTime } = current.position;
   const trade: PracticeTrade = { side, entry, exit: price, entryTime, exitTime: time, pnl: side * (price / entry - 1) * 100 };
   patchReplay(paneId, { position: undefined, trades: [...current.trades, trade] });

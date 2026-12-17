@@ -53,7 +53,7 @@ function sanitize(value: ScriptsState): ScriptsState {
   };
 }
 
-export const scripts = persistentStore<ScriptsState>('dollarbars:scripts:v1', fallback, sanitize);
+export const scripts = persistentStore<ScriptsState>('dollarbars:scripts:v1', fallback, sanitize, { sync: true });
 
 export interface ScriptEntry {
   id: string;

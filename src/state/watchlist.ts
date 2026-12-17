@@ -39,7 +39,7 @@ function sanitize(value: unknown): WatchState {
   return { lists, active };
 }
 
-export const watchlists = persistentStore<WatchState>('dollarbars:watchlists:v1', starter(), sanitize);
+export const watchlists = persistentStore<WatchState>('dollarbars:watchlists:v1', starter(), sanitize, { sync: true });
 
 const same = (a: Instrument, b: Instrument) => a.provider === b.provider && a.symbol === b.symbol;
 

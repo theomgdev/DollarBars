@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatDateTime, formatNotional, formatPercent, formatPrice, relativeAge } from '../../domain/format';
+import { quoteKey } from '../../data/priceHub';
 import { runStrategyTest } from '../../script/tester';
 import type { BacktestResult, InputValue, Metrics, TradeRecord } from '../../script/types';
 import { findScript, listScripts, scripts, testRun, type TestSettings } from '../../state/scripts';
@@ -121,10 +122,14 @@ export default function StrategyReport() {
         <button type="button" className="button ghost small" onClick={() => { scripts.patch({ openId: selectedId }); workspace.patch({ drawerTab: 'editor' }); }}><Icon name="editor" /> Edit</button>
         <span className="report-scope">{scope}</span>
         {selected && runtime && (() => {
-          const live = running.find((bot) => bot.scriptId === selectedId && bot.key === `${runtime.instrument.provider}:${runtime.instrument.symbol}`);
+          const key = quoteKey(runtime.instrument);
+          const live = running.find((bot) => bot.scriptId === selectedId && bot.key === key);
           if (live) return <button type="button" className="button ghost small" onClick={() => stopBot(live.id)} title={live.status}><Icon name="stop" /> Stop paper trading</button>;
           const multiMarket = Boolean(meta?.universe.length);
-          const blocked = multiMarket ? 'Strategies that trade several markets can only be tested for now.' : !tradable(runtime.instrument) ? 'Paper trading needs a market priced in dollars.' : undefined;
+          const other = running.find((bot) => bot.key === key);
+          const blocked = multiMarket ? 'Strategies that trade several markets can only be tested for now.'
+            : !tradable(runtime.instrument) ? 'Paper trading needs a market priced in dollars.'
+              : other ? `${other.name} already trades ${runtime.instrument.symbol} on paper. Stop it first, so the two don't undo each other's orders.` : undefined;
           return (
             <button type="button" className="button ghost small" disabled={Boolean(blocked)} title={blocked ?? `Let ${selected.name} trade ${runtime.instrument.symbol} on your paper account as candles close`} onClick={() => startBot(selected.id, selected.name, runtime.instrument, inputs)}>
               <Icon name="orders" /> Trade on paper

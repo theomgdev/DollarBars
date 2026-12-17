@@ -40,6 +40,8 @@ export interface PaperOrder {
   mood?: Mood;
   /** Label for brackets, e.g. "Take profit". */
   label?: string;
+  /** Brackets: the trade they protect. They go when that trade ends or flips. */
+  tradeId?: string;
 }
 
 export interface Position {
@@ -170,6 +172,8 @@ export interface Outcome {
   error?: string;
   /** Fills made by this change, newest last. */
   fills: PaperFill[];
+  /** Orders that were dropped instead of filled, with the reason. */
+  dropped?: string[];
 }
 
 function signed(side: Side, qty: number): number {
@@ -231,7 +235,39 @@ export function cancelOrder(account: Account, orderId: string): Account {
 }
 
 export function moveOrder(account: Account, orderId: string, price: number): Account {
+  if (!(price > 0) || !Number.isFinite(price)) return account;
   return { ...account, orders: account.orders.map((order) => (order.id === orderId ? { ...order, price } : order)) };
+}
+
+/** Keeps every open trade and the newest closed ones. */
+function trimTrades(trades: PaperTrade[], limit = 1000): PaperTrade[] {
+  if (trades.length <= limit) return trades;
+  let extra = trades.length - limit;
+  return trades.filter((trade) => {
+    if (extra > 0 && trade.closed !== undefined) {
+      extra -= 1;
+      return false;
+    }
+    return true;
+  });
+}
+
+/** Share of exposure the account must keep as equity before positions are closed for it. */
+export const MAINTENANCE = 0.005;
+
+/** Closes every position when equity no longer covers them, like a broker's margin call. */
+export function liquidate(account: Account, prices: Prices, now = Date.now()): Outcome {
+  const gross = grossExposure(account, prices);
+  if (!(gross > 0) || equity(account, prices) > gross * MAINTENANCE) return { account, fills: [] };
+  let current = account;
+  const fills: PaperFill[] = [];
+  for (const position of Object.values(account.positions)) {
+    const outcome = closePosition(current, position.key, prices[position.key] ?? position.avg, now, 'liquidation');
+    current = outcome.account;
+    fills.push(...outcome.fills);
+  }
+  // Nothing should rest on an account that was just wiped out.
+  return { account: { ...current, orders: [] }, fills };
 }
 
 /** Closes the whole position at market. */
@@ -245,12 +281,15 @@ export function closePosition(account: Account, key: string, price: number, now 
   return fillOrder(account, order, price, now);
 }
 
-/** Executes an order at `market` (slippage applied against the trader). */
-export function fillOrder(account: Account, order: PaperOrder, market: number, now = Date.now()): Outcome {
+/**
+ * Executes an order at `market` (slippage applied against the trader). With `prices`, an order
+ * that would grow the position past the leverage limit is dropped instead of filled.
+ */
+export function fillOrder(account: Account, order: PaperOrder, market: number, now = Date.now(), prices?: Prices): Outcome {
   const slip = account.slippageBps / 10_000;
   let price = order.side === 'buy' ? market * (1 + slip) : market * (1 - slip);
-  // A resting limit never fills worse than its price.
-  if (order.type === 'limit' && order.price) price = order.side === 'buy' ? Math.min(price, order.price) : Math.max(price, order.price);
+  // A resting limit fills at its own price: it waits in the book, so it neither pays slippage nor gains from a gap.
+  if (order.type === 'limit' && order.price) price = order.price;
   const position = account.positions[order.key];
   let qty = order.qty;
   if (order.reduceOnly) {
@@ -260,6 +299,21 @@ export function fillOrder(account: Account, order: PaperOrder, market: number, n
     qty = Math.min(qty, Math.abs(position.qty));
   }
   const delta = signed(order.side, qty);
+  if (prices && !order.reduceOnly) {
+    const marks = { ...prices, [order.key]: market };
+    const held = position?.qty ?? 0;
+    const grows = Math.abs(held + delta) > Math.abs(held);
+    const others = grossExposure(account, marks) - Math.abs(held * market);
+    const limit = equity(account, marks) * account.leverage;
+    if (grows && others + Math.abs((held + delta) * price) > limit * 1.0001) {
+      const what = order.label ?? `${order.type === 'market' ? 'Market' : order.type === 'limit' ? 'Limit' : 'Stop'} ${order.side}`;
+      return {
+        account: { ...account, orders: account.orders.filter((item) => item.id !== order.id) },
+        fills: [],
+        dropped: [`${what} ${order.instrument.symbol} was cancelled: when price reached it, the account no longer had room for it at ${account.leverage}× leverage.`],
+      };
+    }
+  }
   const fee = Math.abs(delta * price) * (account.feeBps / 10_000);
   const before = position?.qty ?? 0;
   const after = before + delta;
@@ -310,37 +364,64 @@ export function fillOrder(account: Account, order: PaperOrder, market: number, n
   };
 
   let orders = account.orders.filter((item) => item.id !== order.id && !(order.oco && item.oco === order.oco));
-  // Brackets go on once the entry fills.
+  const nextPosition = positions[order.key];
+  // A position that ended or flipped is a new trade: brackets of the old one go.
+  if (!nextPosition || nextPosition.tradeId !== position?.tradeId) orders = orders.filter((item) => !(item.key === order.key && item.reduceOnly));
+  // Brackets go on once the entry fills, sized to the part that opened (not the part that closed).
+  const opened = !nextPosition ? 0 : Math.sign(after) !== Math.sign(before) ? Math.abs(after) : Math.max(0, Math.abs(after) - Math.abs(before));
   const group = paperId('oco');
   const exit: Side = order.side === 'buy' ? 'sell' : 'buy';
-  if (!order.reduceOnly && order.takeProfit) {
-    orders.push({ id: paperId('ord'), key: order.key, instrument: order.instrument, side: exit, type: 'limit', qty, price: order.takeProfit, reduceOnly: true, oco: order.stopLoss ? group : undefined, created: now, source: order.source, label: 'Take profit' });
+  if (!order.reduceOnly && opened > 0 && order.takeProfit) {
+    orders.push({ id: paperId('ord'), key: order.key, instrument: order.instrument, side: exit, type: 'limit', qty: opened, price: order.takeProfit, reduceOnly: true, oco: order.stopLoss ? group : undefined, created: now, source: order.source, label: 'Take profit', tradeId: nextPosition!.tradeId });
   }
-  if (!order.reduceOnly && order.stopLoss) {
-    orders.push({ id: paperId('ord'), key: order.key, instrument: order.instrument, side: exit, type: 'stop', qty, price: order.stopLoss, reduceOnly: true, oco: order.takeProfit ? group : undefined, created: now, source: order.source, label: 'Stop loss' });
+  if (!order.reduceOnly && opened > 0 && order.stopLoss) {
+    orders.push({ id: paperId('ord'), key: order.key, instrument: order.instrument, side: exit, type: 'stop', qty: opened, price: order.stopLoss, reduceOnly: true, oco: order.takeProfit ? group : undefined, created: now, source: order.source, label: 'Stop loss', tradeId: nextPosition!.tradeId });
   }
-  // Exits for a position that no longer exists are dropped.
-  if (!positions[order.key]) orders = orders.filter((item) => !(item.key === order.key && item.reduceOnly));
 
   const cash = account.cash - delta * price - fee;
   const fills = [...account.fills, fill].slice(-2000);
-  return { account: { ...account, cash, positions, orders, fills, trades: trades.slice(-1000) }, fills: [fill] };
+  return { account: { ...account, cash, positions, orders, fills, trades: trimTrades(trades) }, fills: [fill] };
 }
 
 /** Fills any resting order that the new price reaches. */
-export function onPrice(account: Account, key: string, price: number, now = Date.now()): Outcome {
+export function onPrice(account: Account, key: string, price: number, now = Date.now(), prices?: Prices): Outcome {
   if (!(price > 0)) return { account, fills: [] };
   let current = account;
   const fills: PaperFill[] = [];
+  const dropped: string[] = [];
   // One fill can cancel its OCO partner, so each order is looked up again before it fills.
   const due = account.orders.filter((order) => order.key === key && order.price !== undefined && reached(order, price));
   for (const order of due) {
     if (!current.orders.some((item) => item.id === order.id)) continue;
-    const outcome = fillOrder(current, order, price, now);
+    const outcome = fillOrder(current, order, price, now, prices);
     current = outcome.account;
     fills.push(...outcome.fills);
+    if (outcome.dropped) dropped.push(...outcome.dropped);
   }
-  return { account: current, fills };
+  return { account: current, fills, dropped: dropped.length ? dropped : undefined };
+}
+
+/**
+ * Fills resting orders that a minute's new low or high passed through, at their own levels.
+ * Prices between two quotes can touch an order the quotes never showed. When both a stop and
+ * a limit were touched in the same stretch, the stop is filled first, the cautious reading.
+ */
+export function onRange(account: Account, key: string, low: number, high: number, now = Date.now(), prices?: Prices): Outcome {
+  if (!(low > 0) || !(high >= low)) return { account, fills: [] };
+  const due = account.orders
+    .filter((order) => order.key === key && order.price !== undefined && (reached(order, low) || reached(order, high)))
+    .sort((a, b) => (a.type === b.type ? 0 : a.type === 'stop' ? -1 : 1));
+  let current = account;
+  const fills: PaperFill[] = [];
+  const dropped: string[] = [];
+  for (const order of due) {
+    if (!current.orders.some((item) => item.id === order.id)) continue;
+    const outcome = fillOrder(current, order, order.price!, now, prices);
+    current = outcome.account;
+    fills.push(...outcome.fills);
+    if (outcome.dropped) dropped.push(...outcome.dropped);
+  }
+  return { account: current, fills, dropped: dropped.length ? dropped : undefined };
 }
 
 function reached(order: PaperOrder, price: number): boolean {
@@ -352,10 +433,15 @@ function reached(order: PaperOrder, price: number): boolean {
 
 /** Moves a position toward a target share of equity (strategies running on paper). */
 export function rebalance(account: Account, instrument: Instrument, key: string, target: number, price: number, prices: Prices, source: string, now = Date.now()): Outcome {
-  const eq = equity(account, prices);
-  const capped = Math.max(-account.leverage, Math.min(account.leverage, target));
+  const marks = { ...prices, [key]: price };
+  const eq = equity(account, marks);
   const position = account.positions[key];
   const current = position?.qty ?? 0;
+  if (!(eq > 0)) return current ? closePosition(account, key, price, now, source) : { account, fills: [] };
+  // The target is capped by leverage and by what other markets already use.
+  const others = grossExposure(account, marks) - Math.abs(current * price);
+  const room = Math.max(0, eq * account.leverage - others) / eq;
+  const capped = Math.max(-room, Math.min(room, Math.max(-account.leverage, Math.min(account.leverage, target))));
   const wantedQty = (capped * eq) / price;
   const delta = wantedQty - current;
   if (capped === 0 && current !== 0) return closePosition(account, key, price, now, source);

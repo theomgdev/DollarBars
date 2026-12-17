@@ -43,16 +43,8 @@ function sanitize(state: NewsPrefs): NewsPrefs {
   };
 }
 
-export const newsPrefs = persistentStore<NewsPrefs>(KEY, { custom: [], off: [], events: [], horizon: 60, onChart: true, onlyMentions: false }, sanitize);
+export const newsPrefs = persistentStore<NewsPrefs>(KEY, { custom: [], off: [], events: [], horizon: 60, onChart: true, onlyMentions: false }, sanitize, { sync: true });
 
-window.addEventListener('storage', (event) => {
-  if (event.key !== KEY || !event.newValue) return;
-  try {
-    newsPrefs.set(sanitize(JSON.parse(event.newValue)));
-  } catch {
-    // ignore a broken copy
-  }
-});
 
 export function allSources(prefs: NewsPrefs = newsPrefs.get()): NewsSource[] {
   return [...BUILTIN_SOURCES, ...prefs.custom];

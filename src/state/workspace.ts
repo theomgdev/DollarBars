@@ -193,6 +193,8 @@ export interface PaneRuntime {
   windowDays: number;
   decimals: number;
   lastPrice?: number;
+  /** Close of the last candle on screen while the pane replays the past. */
+  replayPrice?: number;
   liveMinute?: MinuteCandle;
   hovered?: DollarBar;
   liveStatus: LiveStatus;

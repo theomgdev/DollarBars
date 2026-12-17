@@ -59,16 +59,8 @@ function sanitize(state: AlertsState): AlertsState {
   };
 }
 
-export const alerts = persistentStore<AlertsState>(KEY, { alerts: [], log: [], sound: true, desktop: false }, sanitize);
+export const alerts = persistentStore<AlertsState>(KEY, { alerts: [], log: [], sound: true, desktop: false }, sanitize, { sync: true });
 
-window.addEventListener('storage', (event) => {
-  if (event.key !== KEY || !event.newValue) return;
-  try {
-    alerts.set(sanitize(JSON.parse(event.newValue)));
-  } catch {
-    // ignore a broken copy
-  }
-});
 
 export const CONDITIONS: Array<{ id: AlertCondition; label: string; hint: string }> = [
   { id: 'crosses', label: 'Price crosses', hint: 'Fires when the price moves through the level, either way.' },

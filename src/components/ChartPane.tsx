@@ -12,10 +12,11 @@ import { EmptyOverlay, ErrorOverlay, LoadingOverlay } from './StatusViews';
 import type { ChartPalette } from './theme';
 import { dropRuntime, publishRuntime, reveal, setActivePane, updatePane, WINDOWS, type PaneView } from '../state/workspace';
 import { useChartExtras } from '../hooks/useChartExtras';
-import { pushPrice } from '../data/priceHub';
+import { pushPrice, quoteKey } from '../data/priceHub';
+import { touchRange } from '../state/paper';
 import { useCompare } from '../hooks/useCompare';
 import { useStore } from '../state/store';
-import { replays } from '../state/replay';
+import { replays, stopReplay } from '../state/replay';
 import { ReplayBar } from './ReplayBar';
 import type { ChartMarker, ChartPriceLine } from './chartTypes';
 
@@ -64,6 +65,9 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
     return compare.study ? [...computed, compare.study] : computed;
   }, [bars, settings.indicators, compare.study]);
   const lastPrice = data.liveMinute?.close ?? data.candles.at(-1)?.close;
+  // While replaying, the header shows the price of the moment on screen, not today's.
+  const replayPrice = replay ? bars.at(-1)?.close : undefined;
+  const shownPrice = replay ? replayPrice : lastPrice;
   const decimals = useMemo(() => priceDecimals(data.candles.at(-1)?.close ?? instrument.lastPrice ?? 1), [data.candles, instrument.lastPrice]);
   const datasetKey = `${instrument.provider}:${instrument.symbol}:${windowDays}:${multiplier}`;
 
@@ -93,6 +97,13 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
   }, [extras.priceLines, replay, palette.text]);
 
   useEffect(() => setHovered(undefined), [datasetKey]);
+  // A replay belongs to the candles it started on; another market or window ends it.
+  const replayKey = useRef(datasetKey);
+  useEffect(() => {
+    if (replayKey.current === datasetKey) return;
+    replayKey.current = datasetKey;
+    stopReplay(view.id);
+  }, [datasetKey, view.id]);
 
   useEffect(() => {
     publishRuntime({
@@ -108,17 +119,21 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
       windowDays,
       decimals,
       lastPrice,
+      replayPrice,
       liveMinute: data.liveMinute,
       hovered,
       liveStatus: data.liveStatus,
       liveError: data.liveError,
       lastUpdate: data.lastUpdate,
     });
-  }, [view.id, shown, provider, data.phase, data.candles, liveBars, threshold, unit, multiplier, windowDays, decimals, lastPrice, data.liveMinute, hovered, data.liveStatus, data.liveError, data.lastUpdate]);
+  }, [view.id, shown, provider, data.phase, data.candles, liveBars, threshold, unit, multiplier, windowDays, decimals, lastPrice, replayPrice, data.liveMinute, hovered, data.liveStatus, data.liveError, data.lastUpdate]);
   useEffect(() => () => dropRuntime(view.id), [view.id]);
   useEffect(() => {
     if (lastPrice !== undefined) pushPrice(instrument, lastPrice);
   }, [instrument, lastPrice]);
+  useEffect(() => {
+    if (data.liveMinute) touchRange(quoteKey(instrument), data.liveMinute);
+  }, [instrument, data.liveMinute]);
 
   const chartRef = useRef<ChartHandle | null>(null);
   const setChart = useCallback((handle: ChartHandle | null) => {
@@ -142,7 +157,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
   const noData = ready && data.candles.length === 0;
   const windowInfo = WINDOWS.find((item) => item.days === windowDays) ?? WINDOWS[2];
   const first = data.candles[0]?.open;
-  const change = lastPrice !== undefined && first ? ((lastPrice - first) / first) * 100 : undefined;
+  const change = shownPrice !== undefined && first ? ((shownPrice - first) / first) * 100 : undefined;
 
   return (
     <section
@@ -157,7 +172,7 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
             <b>{pairLabel(shown)}</b>
             <span>{provider.label}</span>
           </button>
-          <span className="pane-price">{lastPrice !== undefined ? formatPrice(lastPrice, decimals) : '—'}</span>
+          <span className="pane-price">{shownPrice !== undefined ? formatPrice(shownPrice, decimals) : '—'}</span>
           {change !== undefined && <span className={`pane-change ${change >= 0 ? 'up' : 'down'}`}>{formatPercent(change)} <i>{windowInfo.label}</i></span>}
           {replay && <span className="pane-replay">Replay</span>}
           <span className="pane-size">×{multiplier}</span>

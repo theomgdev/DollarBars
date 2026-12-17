@@ -48,9 +48,9 @@ function TradeRow({ trade }: { trade: PaperTrade }) {
           </label>
           <div className="jfield">
             <span>How I felt</span>
-            <div className="mood-chips">
+            <div className="mood-chips" role="group" aria-label="How I felt">
               {MOODS.map((item) => (
-                <button key={item.id} type="button" className={trade.mood === item.id ? 'on' : ''} onClick={() => updateTrade(trade.id, { mood: trade.mood === item.id ? undefined : (item.id as Mood) })}>{item.label}</button>
+                <button key={item.id} type="button" aria-pressed={trade.mood === item.id} className={trade.mood === item.id ? 'on' : ''} onClick={() => updateTrade(trade.id, { mood: trade.mood === item.id ? undefined : (item.id as Mood) })}>{item.label}</button>
               ))}
             </div>
           </div>
@@ -58,9 +58,9 @@ function TradeRow({ trade }: { trade: PaperTrade }) {
             <>
               <div className="jfield">
                 <span>Did I follow my plan?</span>
-                <div className="segmented mini">
-                  <button type="button" className={trade.followedPlan === true ? 'on' : ''} onClick={() => updateTrade(trade.id, { followedPlan: trade.followedPlan === true ? undefined : true })}>Yes</button>
-                  <button type="button" className={trade.followedPlan === false ? 'on' : ''} onClick={() => updateTrade(trade.id, { followedPlan: trade.followedPlan === false ? undefined : false })}>No</button>
+                <div className="segmented mini" role="group" aria-label="Did I follow my plan?">
+                  <button type="button" aria-pressed={trade.followedPlan === true} className={trade.followedPlan === true ? 'on' : ''} onClick={() => updateTrade(trade.id, { followedPlan: trade.followedPlan === true ? undefined : true })}>Yes</button>
+                  <button type="button" aria-pressed={trade.followedPlan === false} className={trade.followedPlan === false ? 'on' : ''} onClick={() => updateTrade(trade.id, { followedPlan: trade.followedPlan === false ? undefined : false })}>No</button>
                 </div>
               </div>
               <label className="jfield">

@@ -70,7 +70,7 @@ export default function App() {
   const compact = panes.length > 1;
   const visibleIndicators = settings.indicators.filter((item) => item.visible).length;
 
-  const lastPrice = runtime?.lastPrice;
+  const lastPrice = runtime?.replayPrice ?? runtime?.lastPrice;
   const firstPrice = runtime?.candles[0]?.open;
   const windowChange = lastPrice !== undefined && firstPrice ? ((lastPrice - firstPrice) / firstPrice) * 100 : undefined;
   const decimals = runtime?.decimals ?? 2;

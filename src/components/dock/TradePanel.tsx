@@ -82,8 +82,11 @@ export default function TradePanel() {
     });
     setError(problem);
     if (!problem) {
+      // Brackets and notes belong to this order, not the next one.
       setWhy('');
       setMood(undefined);
+      setTp('');
+      setSl('');
     }
   };
 
@@ -199,13 +202,13 @@ export default function TradePanel() {
         {qty !== undefined && entry ? (
           <>
             <span>{qty.toLocaleString('en-US', { maximumSignificantDigits: 6 })} {instrument.base} ≈ {formatMoney(notional ?? 0)}</span>
-            <span>fee {formatMoney(fee)}{riskDollars ? ` · risks ${formatMoney(riskDollars)} (${((riskDollars / eq) * 100).toFixed(1)}% of equity)` : ''}</span>
+            <span>fee {formatMoney(fee)}{riskDollars ? ` · risks ${formatMoney(riskDollars)}${eq > 0 ? ` (${((riskDollars / eq) * 100).toFixed(1)}% of equity)` : ''}` : ''}</span>
           </>
         ) : <span>Enter an amount</span>}
       </div>
       {error && <p className="ticket-error" role="alert">{error}</p>}
-      <button type="button" className={`button ticket-go ${long ? 'buy' : 'sell'}`} onClick={submit} disabled={!last}>
-        {long ? 'Buy' : 'Sell'} {instrument.base}{type !== 'market' ? ` ${type}` : ''} <small>paper</small>
+      <button type="button" className={`button ticket-go ${long ? 'buy' : 'sell'}`} onClick={submit} disabled={!quoteMap[key]?.price}>
+        {quoteMap[key]?.price ? <>{long ? 'Buy' : 'Sell'} {instrument.base}{type !== 'market' ? ` ${type}` : ''} <small>paper</small></> : 'Waiting for a live price…'}
       </button>
 
       {position && (

@@ -15,16 +15,8 @@ function sanitize(state: DrawingsState): DrawingsState {
   };
 }
 
-export const drawings = persistentStore<DrawingsState>(KEY, { items: [] }, sanitize);
+export const drawings = persistentStore<DrawingsState>(KEY, { items: [] }, sanitize, { sync: true });
 
-window.addEventListener('storage', (event) => {
-  if (event.key !== KEY || !event.newValue) return;
-  try {
-    drawings.set(sanitize(JSON.parse(event.newValue)));
-  } catch {
-    // ignore a broken copy
-  }
-});
 
 /** What the drawing toolbar is doing right now. Not saved: a reload starts with the pointer. */
 export interface DrawUi {

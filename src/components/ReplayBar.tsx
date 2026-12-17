@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { DollarBar } from '../domain/types';
 import { formatDateTime, formatDuration, formatPercent, formatPrice, type TimeZoneMode } from '../domain/format';
 import { useStore } from '../state/store';
-import { patchReplay, practiceEnter, practiceExit, practiceResult, REPLAY_SPEEDS, replays, stepReplay, stopReplay } from '../state/replay';
+import { canPractice, patchReplay, practiceEnter, practiceExit, practiceResult, REPLAY_SPEEDS, replays, stepReplay, stopReplay } from '../state/replay';
 import { Icon } from './Icon';
 import { drawUi } from '../state/drawings';
 
@@ -40,7 +40,9 @@ export function ReplayBar({ paneId, active, total, bar, decimals, timeZone }: Re
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable || target.closest('.cm-editor, [role="dialog"]'))) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable || target.closest('.cm-editor, [role="dialog"], [role="radiogroup"], [role="tablist"], [role="slider"], [role="menu"]'))) return;
+      // Space on a focused button presses that button; it shouldn't also start or stop the replay.
+      if (event.key === ' ' && target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
       if (event.key === ' ') {
         event.preventDefault();
         patchReplay(paneId, { playing: !replays.get()[paneId]?.playing && (replays.get()[paneId]?.count ?? 0) < total });
@@ -65,6 +67,8 @@ export function ReplayBar({ paneId, active, total, bar, decimals, timeZone }: Re
   const openPnl = open && price !== undefined ? open.side * (price / open.entry - 1) * 100 : undefined;
   const result = practiceResult(replay.trades);
   const hidden = total - count;
+  const live = canPractice(replay);
+  const lockedHint = 'Step forward to the newest candle you reached to trade again, so a peek ahead can\'t be used.';
 
   return (
     <div className="replay" role="group" aria-label="Replay">
@@ -121,10 +125,12 @@ export function ReplayBar({ paneId, active, total, bar, decimals, timeZone }: Re
               {open.side > 0 ? 'Long' : 'Short'} from {formatPrice(open.entry, decimals)}
             </span>
             <b className={openPnl !== undefined && openPnl >= 0 ? 'up' : 'down'}>{formatPercent(openPnl)}</b>
-            <button type="button" className="button ghost mini" onClick={() => price !== undefined && practiceExit(paneId, price, time)}>Close</button>
+            <button type="button" className="button ghost mini" disabled={!live} title={live ? undefined : lockedHint} onClick={() => price !== undefined && practiceExit(paneId, price, time)}>Close</button>
             <button
               type="button"
               className="button ghost mini"
+              disabled={!live}
+              title={live ? undefined : lockedHint}
               onClick={() => price !== undefined && practiceEnter(paneId, open.side > 0 ? -1 : 1, price, time)}
             >
               Flip to {open.side > 0 ? 'short' : 'long'}
@@ -132,9 +138,9 @@ export function ReplayBar({ paneId, active, total, bar, decimals, timeZone }: Re
           </>
         ) : (
           <>
-            <button type="button" className="button mini replay-buy" disabled={price === undefined} onClick={() => price !== undefined && practiceEnter(paneId, 1, price, time)}>Buy</button>
-            <button type="button" className="button mini replay-sell" disabled={price === undefined} onClick={() => price !== undefined && practiceEnter(paneId, -1, price, time)}>Sell</button>
-            <span className="replay-hint">at this candle's close, then step on to see how it plays out</span>
+            <button type="button" className="button mini replay-buy" disabled={price === undefined || !live} title={live ? undefined : lockedHint} onClick={() => price !== undefined && practiceEnter(paneId, 1, price, time)}>Buy</button>
+            <button type="button" className="button mini replay-sell" disabled={price === undefined || !live} title={live ? undefined : lockedHint} onClick={() => price !== undefined && practiceEnter(paneId, -1, price, time)}>Sell</button>
+            <span className="replay-hint">{live ? 'at this candle\'s close, then step on to see how it plays out' : 'Looking back: step forward to the newest candle to trade again'}</span>
           </>
         )}
         {replay.trades.length > 0 && (
