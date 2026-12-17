@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../hooks/usePersistentState';
 import { clearHistoryCache } from '../data/history';
-import { applyBackup, BackupError, backupFileName, describeBackup, makeBackup, readBackup, type BackupFile } from '../data/backup';
+import { applyBackup, BackupError, BEFORE_RESTORE, backupFileName, describeBackup, makeBackup, previousData, readBackup, type BackupFile } from '../data/backup';
 import { suspendPersistence } from '../state/store';
 import { isAbort, MarketError } from '../data/http';
 import { twelveData, yahoo } from '../data/providers/stocks';
@@ -71,6 +71,15 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
     if (!restore.file) return;
     suspendPersistence();
     applyBackup(restore.file);
+    window.location.reload();
+  };
+  const [previous] = useState(() => previousData());
+  const undoRestore = () => {
+    if (!previous) return;
+    suspendPersistence();
+    applyBackup(previous);
+    // The undo itself shouldn't be undone into a loop.
+    localStorage.removeItem(BEFORE_RESTORE);
     window.location.reload();
   };
 
@@ -160,6 +169,9 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
             <button type="button" className="button ghost" onClick={download}>Download a backup</button>
             <button type="button" className="button ghost" onClick={() => fileInput.current?.click()}>Restore from a file…</button>
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = ''; }} />
+            {previous && !restore.file && (
+              <button type="button" className="button ghost" onClick={undoRestore} title="Put back what was saved here before the last restore">Undo the last restore</button>
+            )}
           </div>
           {restore.error && <p className="test fail" role="alert">{restore.error}</p>}
           {restore.file && (

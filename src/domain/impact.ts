@@ -20,13 +20,21 @@ export interface Impact {
   verdict: 'moved' | 'stirred' | 'quiet' | 'pending';
 }
 
-function priceAt(bars: readonly DollarBar[], time: number): number | undefined {
-  let found: DollarBar | undefined;
-  for (const bar of bars) {
-    if (bar.startTime > time) break;
-    found = bar;
+/** Index of the last candle that started at or before `time`, or -1. */
+function lastStartedBy(bars: readonly DollarBar[], time: number): number {
+  let lo = 0;
+  let hi = bars.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bars[mid].startTime <= time) lo = mid + 1; else hi = mid;
   }
-  if (!found) return undefined;
+  return lo - 1;
+}
+
+function priceAt(bars: readonly DollarBar[], time: number): number | undefined {
+  const at = lastStartedBy(bars, time);
+  if (at < 0) return undefined;
+  const found = bars[at];
   // Inside a candle, the close is the price at its end; open is the best guess at its start.
   return time >= found.startTime + found.durationMs ? found.close : found.open + (found.close - found.open) * Math.min(1, (time - found.startTime) / Math.max(1, found.durationMs));
 }
@@ -105,12 +113,17 @@ export function impactAt(bars: readonly DollarBar[], time: number, span = 60 * 6
   }
   const finish = priceAt(bars, until) ?? start;
   const after = tradedBetween(bars, time, until);
-  const before = tradedBetween(bars, time - (until - time), time);
+  // Compare like with like: near the start of the loaded candles there is less "before" to measure,
+  // so it is scaled up to the same length instead of making the flow look bigger than it was.
+  const length = until - time;
+  const from = Math.max(first, time - length);
+  const covered = time - from;
+  const before = covered > 0 && length > 0 ? tradedBetween(bars, from, time) * (length / covered) : 0;
   const move = (finish / start - 1) * 100;
   const measured = typeof scale === 'number' ? { usual: scale, sorted: [] } : scale ?? moveScale(bars, span);
   const size = measured.usual > 0 ? Math.abs(move) / measured.usual : 0;
   const rank = measured.sorted.length >= MIN_WINDOWS ? rankOf(measured.sorted, Math.abs(move)) : undefined;
-  const flow = before > 0 ? after / before : after > 0 ? Infinity : 1;
+  const flow = covered < length * 0.25 ? 1 : before > 0 ? after / before : after > 0 ? Infinity : 1;
   const complete = until - time >= span * 0.95 || now - time >= span;
   // Tuned on simulated fat-tailed markets so that a random moment reads "moved" about one time
   // in twenty and "stirred" about one in six: a verdict should mean the news stood out.
@@ -179,18 +192,27 @@ export function marketWords(base: string, name: string): string[] {
   const words = new Set<string>();
   const clean = base.replace(/^(1000|10000|1M)/, '').toUpperCase();
   if (clean.length >= 2) words.add(clean);
-  for (const part of name.split(/[\s/,.-]+/)) if (part.length >= 4 && !/^(inc|corp|token|coin|class|group|holdings|the)$/i.test(part)) words.add(part.toLowerCase());
-  const aliases: Record<string, string[]> = { BTC: ['bitcoin'], ETH: ['ethereum', 'ether'], SOL: ['solana'], XRP: ['ripple'], DOGE: ['dogecoin'], BNB: ['binance'], ADA: ['cardano'] };
+  for (const part of name.split(/[\s/,.-]+/)) if (part.length >= 4 && !GENERIC.test(part)) words.add(part.toLowerCase());
+  const aliases: Record<string, string[]> = { BTC: ['bitcoin'], ETH: ['ethereum', 'ether'], SOL: ['solana'], XRP: ['ripple'], DOGE: ['dogecoin'], ADA: ['cardano'] };
   for (const alias of aliases[clean] ?? []) words.add(alias);
   return [...words];
 }
 
+/** Name parts too common to tie a headline to one market. */
+const GENERIC = /^(inc|corp|corporation|company|token|coin|class|group|holdings|the|network|protocol|finance|financial|dollar|united|global|digital|trust|fund|world|bank|america|american|energy|international|technologies|technology|systems|limited|labs|chain|capital|ventures|first|national|general)$/i;
+
+const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export function mentions(text: string, words: readonly string[]): boolean {
   for (const word of words) {
+    if (!word) continue;
     if (word === word.toUpperCase()) {
       // Tickers match as whole words in capitals: "ETH" but not "method".
-      if (new RegExp(`(^|[^A-Za-z0-9$])\\$?${word}([^A-Za-z0-9]|$)`).test(text)) return true;
-    } else if (text.toLowerCase().includes(word)) return true;
+      if (new RegExp(`(^|[^A-Za-z0-9$])\\$?${escape(word)}([^A-Za-z0-9]|$)`).test(text)) return true;
+    } else if (new RegExp(`(^|[^\\p{L}\\p{N}])${escape(word)}([^\\p{L}\\p{N}]|$)`, 'iu').test(text)) {
+      // Names match as whole words too: "ether" but not "together".
+      return true;
+    }
   }
   return false;
 }

@@ -31,6 +31,8 @@ describe('history paging', () => {
       { from: T0 + 10 * MINUTE, to: T0 + 12 * MINUTE },
     ]);
     expect(missingSegments(entry, T0 + 6 * MINUTE, T0 + 8 * MINUTE)).toEqual([]);
+    // A later window apart from the cache also loads the minutes in between.
+    expect(missingSegments(entry, T0 + 15 * MINUTE, T0 + 20 * MINUTE)).toEqual([{ from: T0 + 10 * MINUTE, to: T0 + 20 * MINUTE }]);
   });
 
   it('splits segments into inclusive pages without overlap', () => {

@@ -80,7 +80,8 @@ export async function runScreen(instruments: Instrument[], settings: ProviderSet
       try {
         const provider = requireProvider(instrument.provider);
         const now = Date.now();
-        const candles = await loadHistory(provider, new ProviderContext(settings, provider), instrument, now - HOURS * 3_600_000, now, { signal: own.signal });
+        // Kept in memory only: a scan of many markets must not push the charts' long histories off this device.
+        const candles = await loadHistory(provider, new ProviderContext(settings, provider), instrument, now - HOURS * 3_600_000, now, { signal: own.signal, persistent: false });
         const read = readFlow(candles, now, HOURS);
         patchRow(key, read ? { status: 'ready', read, error: undefined } : { status: 'error', error: 'Too few trades to read.' });
       } catch (error) {

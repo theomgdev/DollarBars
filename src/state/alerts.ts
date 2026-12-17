@@ -5,6 +5,7 @@ import { formatPrice, pairLabel } from '../domain/format';
 import { quoteKey, quotes, watchQuotes } from '../data/priceHub';
 import { logicalAt } from '../components/chartTypes';
 import { drawings } from './drawings';
+import { isLeader } from './leader';
 import { notify } from './paper';
 import { persistentStore, uid, useStore } from './store';
 import { runtimes } from './workspace';
@@ -29,6 +30,10 @@ export interface PriceAlert {
   status: 'active' | 'paused' | 'done';
   created: number;
   fired: number[];
+  /** Which side of the level the price was last seen on (-1 below, 1 above), kept across visits. */
+  side?: number;
+  /** Paused because its line was deleted. */
+  orphaned?: boolean;
 }
 
 export interface AlertEvent {
@@ -182,10 +187,13 @@ export function startAlertEngine(): void {
   started = true;
   const lastPrice: Record<string, number> = {};
   const lastSide: Record<string, number> = {};
+  const sideOf = (alert: PriceAlert) => lastSide[alert.id] ?? (alert.side === 1 || alert.side === -1 ? alert.side : undefined);
   // At most one firing per alert in this window, so a price wobbling on the line doesn't ring ten times.
   const quiet: Record<string, number> = {};
 
   quotes.subscribe(() => {
+    // One tab watches; two open tabs shouldn't ring twice.
+    if (!isLeader()) return;
     const all = quotes.get();
     for (const alert of alerts.get().alerts) {
       if (alert.status !== 'active' || alert.condition === 'fast') continue;
@@ -194,9 +202,11 @@ export function startAlertEngine(): void {
       lastPrice[alert.id] = price;
       const level = levelOf(alert);
       if (level === undefined) continue;
-      const side = Math.sign(price - level) || lastSide[alert.id] || 0;
-      const before = lastSide[alert.id];
+      const before = sideOf(alert);
+      const side = Math.sign(price - level) || before || 0;
       lastSide[alert.id] = side;
+      // Remembered, so a reload doesn't count as a fresh crossing.
+      if (side !== 0 && side !== alert.side) updateAlert(alert.id, { side });
       if (Date.now() < (quiet[alert.id] ?? 0)) continue;
       let hit = false;
       if (alert.condition === 'above') hit = price >= level && before !== undefined && before < 0;
@@ -211,26 +221,52 @@ export function startAlertEngine(): void {
     }
   });
 
-  // Fast candles: watched on the candles of any open chart of the market.
-  const seenBars: Record<string, number> = {};
+  // Fast candles: watched on the candles of any open chart of the market. Only a candle that
+  // closes while the chart is live counts, never one from the history that just loaded.
+  const seenEnd: Record<string, number> = {};
+  const firedFor: Record<string, number> = {};
   runtimes.subscribe(() => {
+    if (!isLeader()) return;
     const active = alerts.get().alerts.filter((item) => item.status === 'active' && item.condition === 'fast');
     if (!active.length) return;
     for (const runtime of Object.values(runtimes.get())) {
+      if (runtime.phase !== 'ready') continue;
       const key = quoteKey(runtime.instrument);
-      const closed = runtime.bars.filter((bar) => bar.isComplete);
-      const id = `${runtime.paneId}:${key}:${runtime.multiplier}`;
-      const previous = seenBars[id];
-      seenBars[id] = closed.length;
-      if (previous === undefined || closed.length <= previous) continue;
-      const bar = closed.at(-1);
+      const bar = runtime.bars.filter((item) => item.isComplete && !item.isProvisional).at(-1);
       if (!bar) continue;
+      const id = `${runtime.paneId}:${key}:${runtime.multiplier}`;
+      const previous = seenEnd[id];
+      seenEnd[id] = bar.endTime;
+      if (previous === undefined || bar.endTime <= previous) continue;
+      if (Date.now() - bar.endTime > 5 * 60_000) continue;
       for (const alert of active) {
-        if (alert.key !== key) continue;
+        if (alert.key !== key || firedFor[alert.id] === bar.endTime) continue;
         const limit = (alert.minutes ?? 5) * 60_000;
-        if (bar.durationMs <= limit) fire(alert, bar.close, `${Math.max(1, Math.round(bar.durationMs / 60_000))} min for ×${runtime.multiplier} at ${formatPrice(bar.close)}`);
+        if (bar.durationMs <= limit) {
+          // Two charts of one market close the same candle; it rings once.
+          firedFor[alert.id] = bar.endTime;
+          fire(alert, bar.close, `${Math.max(1, Math.round(bar.durationMs / 60_000))} min for ×${runtime.multiplier} at ${formatPrice(bar.close)}`);
+        }
       }
     }
+  });
+
+  // An alert on a deleted line pauses instead of staying silent; undoing the delete brings it back.
+  drawings.subscribe(() => {
+    const ids = new Set(drawings.get().items.map((item) => item.id));
+    const list = alerts.get().alerts;
+    const lost = list.filter((item) => item.condition === 'line' && item.drawingId && !ids.has(item.drawingId) && item.status === 'active');
+    const back = list.filter((item) => item.orphaned && item.drawingId && ids.has(item.drawingId));
+    if (!lost.length && !back.length) return;
+    alerts.set((state) => ({
+      ...state,
+      alerts: state.alerts.map((item) => {
+        if (lost.includes(item)) return { ...item, status: 'paused' as const, orphaned: true };
+        if (back.includes(item)) return { ...item, status: 'active' as const, orphaned: undefined };
+        return item;
+      }),
+    }));
+    if (lost.length) notify(lost.length === 1 ? 'The alert on that line is paused, since the line is gone. Undo brings both back.' : `${lost.length} alerts on deleted lines are paused.`);
   });
 }
 

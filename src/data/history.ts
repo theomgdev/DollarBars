@@ -71,13 +71,17 @@ export function mergeCandles(...lists: readonly MinuteCandle[][]): MinuteCandle[
 
 export interface Segment { from: number; to: number }
 
-/** The parts of [from, to] the cache does not cover yet. */
+/**
+ * The parts of [from, to] the cache does not cover yet. The cache keeps one unbroken stretch,
+ * so a request that lies apart from it also fetches the minutes in between: otherwise the
+ * merged stretch would claim minutes it never loaded.
+ */
 export function missingSegments(entry: Pick<CacheEntry, 'coveredFrom' | 'coveredTo'> | undefined, from: number, to: number): Segment[] {
   if (to < from) return [];
   if (!entry) return [{ from, to }];
   const segments: Segment[] = [];
-  if (from < entry.coveredFrom) segments.push({ from, to: Math.min(to, entry.coveredFrom - MINUTE) });
-  if (to > entry.coveredTo) segments.push({ from: Math.max(from, entry.coveredTo + MINUTE), to });
+  if (from < entry.coveredFrom) segments.push({ from, to: entry.coveredFrom - MINUTE });
+  if (to > entry.coveredTo) segments.push({ from: entry.coveredTo + MINUTE, to });
   return segments.filter((segment) => segment.to >= segment.from);
 }
 
@@ -129,7 +133,10 @@ export async function loadHistory(
 
   const key = cacheKey(inst);
   const persistent = options.persistent ?? typeof indexedDB !== 'undefined';
-  const entry = await cachedEntry(key, persistent);
+  let entry = await cachedEntry(key, persistent);
+  // A copy far away from the window asked for is cheaper to start over than to bridge.
+  const span = end - start;
+  if (entry && (start > entry.coveredTo + span || end < entry.coveredFrom - span)) entry = undefined;
   if (signal?.aborted) throw abortError();
   const todo = pages(missingSegments(entry, start, end), provider.pageMinutes(inst));
   const startedAt = Date.now();
@@ -175,15 +182,21 @@ export async function loadHistory(
   const fresh = results.flat().filter((candle) => candle.time <= end);
   let merged = mergeCandles(entry?.candles ?? [], fresh);
   let coveredFrom = Math.min(entry?.coveredFrom ?? start, start);
-  const coveredTo = Math.max(entry?.coveredTo ?? end, end);
+  // The newest minutes can still be missing at the venue for a moment. They only count as covered
+  // once a candle came back for them or a few minutes have passed, so they're asked for again.
+  const settled = floorMinute(now) - (3 * MINUTE);
+  const newest = fresh.reduce((latest, candle) => Math.max(latest, candle.time), -Infinity);
+  const coveredTo = Math.max(entry?.coveredTo ?? -Infinity, Math.min(end, Math.max(settled, newest)));
   if (coveredTo - coveredFrom > KEEP) {
     coveredFrom = coveredTo - KEEP;
     merged = merged.filter((candle) => candle.time >= coveredFrom);
   }
-  const saved: CacheEntry = { coveredFrom, coveredTo, candles: merged, touched: Date.now() };
-  cache.set(key, saved);
-  evict();
-  if (persistent && todo.length) persist(key, saved);
+  if (coveredTo >= coveredFrom) {
+    const saved: CacheEntry = { coveredFrom, coveredTo, candles: merged, touched: Date.now() };
+    cache.set(key, saved);
+    evict();
+    if (persistent && todo.length) persist(key, saved);
+  }
   return merged.filter((candle) => candle.time >= start && candle.time <= end);
 }
 

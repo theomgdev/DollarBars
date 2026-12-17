@@ -46,11 +46,16 @@ function useCompareCandles(list: Instrument[], windowDays: number, settings: Pro
         }
       }));
     };
-    void load();
-    const timer = setInterval(load, REFRESH_MS);
+    // The next refresh is scheduled when this one ends, so a slow network never stacks loads.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const loop = async () => {
+      await load();
+      if (!controller.signal.aborted) timer = setTimeout(loop, REFRESH_MS);
+    };
+    void loop();
     return () => {
       controller.abort();
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
   }, [signature, windowDays, settings]); // eslint-disable-line react-hooks/exhaustive-deps
   return loaded;

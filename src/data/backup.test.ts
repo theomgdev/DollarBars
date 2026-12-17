@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBackup, BackupError, describeBackup, makeBackup, readBackup } from './backup';
+import { applyBackup, BackupError, describeBackup, makeBackup, previousData, readBackup } from './backup';
 
 function memory(entries: Record<string, string>) {
   const map = new Map(Object.entries(entries));
@@ -41,5 +41,15 @@ describe('backup', () => {
     expect(() => readBackup('nope')).toThrow(BackupError);
     expect(() => readBackup(JSON.stringify({ app: 'Other', data: {} }))).toThrow(BackupError);
     expect(() => readBackup(JSON.stringify({ app: 'DollarBars', version: 1, data: { 'evil:key': 1 } }))).toThrow('empty');
+  });
+
+  it('skips values of the wrong shape and keeps the old data for an undo', () => {
+    const target = memory({ 'dollarbars:paper:v1': JSON.stringify({ cash: 5 }), 'dollarbars:recent:v1': JSON.stringify(['a']) });
+    const file = readBackup(JSON.stringify({ app: 'DollarBars', version: 1, data: { 'dollarbars:paper:v1': [1, 2], 'dollarbars:recent:v1': ['b'], 'dollarbars:theme': 'ink' } }));
+    expect(Object.keys(file.data).sort()).toEqual(['dollarbars:paper:v1', 'dollarbars:recent:v1']);
+    applyBackup(file, target);
+    expect(JSON.parse(target.map.get('dollarbars:paper:v1')!)).toEqual({ cash: 5 });
+    expect(JSON.parse(target.map.get('dollarbars:recent:v1')!)).toEqual(['b']);
+    expect(previousData(target)?.data['dollarbars:recent:v1']).toEqual(['a']);
   });
 });

@@ -71,5 +71,10 @@ describe('impact', () => {
     expect(mentions('$BTC breaks out', words)).toBe(true);
     expect(mentions('A new method for BTCX', words)).toBe(false);
     expect(mentions('Apple earnings beat', marketWords('AAPL', 'Apple Inc.'))).toBe(true);
+    // Names match whole words only, and common words don't tie a headline to a market.
+    expect(mentions('Markets rally together', marketWords('ETH', 'Ethereum'))).toBe(false);
+    expect(mentions('Ether slips', marketWords('ETH', 'Ethereum'))).toBe(true);
+    expect(mentions('Bank of America lifts forecast', marketWords('BAC', 'Bank of America Corp'))).toBe(false);
+    expect(mentions('Binance lists a new token', marketWords('BNB', 'BNB'))).toBe(false);
   });
 });

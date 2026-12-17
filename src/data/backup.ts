@@ -4,6 +4,18 @@
  */
 
 const PREFIX = 'dollarbars:';
+/** The data from before the last restore. Outside the prefix, so it never ends up in a backup. */
+export const BEFORE_RESTORE = 'dollarbars-before-restore';
+
+/** The copy kept by the last restore, if any. */
+export function previousData(storage: Pick<Storage, 'getItem'> = localStorage): BackupFile | undefined {
+  try {
+    const raw = storage.getItem(BEFORE_RESTORE);
+    return raw ? readBackup(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 /** Keys that only make sense on this device (the history cache index, UI scratch state). */
 const LOCAL_ONLY = new Set(['dollarbars:history-index:v1', 'dollarbars:drawrail']);
 /** Secrets stay out of the file; it is easy to pass a backup around. */
@@ -84,7 +96,8 @@ export function readBackup(text: string): BackupFile {
   if (file.version !== 1) throw new BackupError('This backup comes from a newer DollarBars. Update the page and try again.');
   const data: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(file.data)) {
-    if (key.startsWith(PREFIX) && !LOCAL_ONLY.has(key) && value !== undefined) data[key] = value;
+    // Every saved store is an object or a list; anything else would break the store that reads it.
+    if (key.startsWith(PREFIX) && !LOCAL_ONLY.has(key) && value !== null && typeof value === 'object') data[key] = value;
   }
   if (!Object.keys(data).length) throw new BackupError('That backup is empty.');
   return { app: 'DollarBars', version: 1, created: String(file.created ?? ''), data };
@@ -95,7 +108,22 @@ export function readBackup(text: string): BackupFile {
  * out. The caller reloads the page so every store starts from the restored values.
  */
 export function applyBackup(file: BackupFile, storage: KeyValueStore = localStorage): void {
+  // What was here before is kept aside, so a wrong file can be undone.
+  try {
+    storage.setItem(BEFORE_RESTORE, JSON.stringify(makeBackup(storage)));
+  } catch {
+    // Not enough room for the copy: restore anyway, as asked.
+  }
   for (const [key, value] of Object.entries(file.data)) {
+    const current = storage.getItem(key);
+    if (current !== null) {
+      try {
+        // A list where an object is saved (or the reverse) comes from a different version of a store: skip it.
+        if (Array.isArray(JSON.parse(current)) !== Array.isArray(value)) continue;
+      } catch {
+        // a broken saved value is simply replaced
+      }
+    }
     let next = value;
     const secrets = SECRET_FIELDS[key];
     if (secrets && value && typeof value === 'object') {

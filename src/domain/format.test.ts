@@ -31,4 +31,11 @@ describe('format', () => {
     expect(pairLabel({ base: 'BTC', quote: 'USDT', symbol: 'BTCUSDT' })).toBe('BTC / USDT');
     expect(pairLabel({ base: '^GSPC', quote: '', symbol: '^GSPC' })).toBe('^GSPC');
   });
+
+  it('moves to the next unit when rounding reaches a thousand', () => {
+    expect(formatNotional(999_999)).toBe('$1M');
+    expect(formatNotional(999_499_999)).toBe('$999M');
+    expect(formatNotional(999.999)).toBe('$1K');
+    expect(formatNotional(12_345)).toBe('$12.3K');
+  });
 });

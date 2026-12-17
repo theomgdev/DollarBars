@@ -77,7 +77,9 @@ export function parseFeed(xml: string, source: Pick<NewsSource, 'id' | 'name'>):
   const out: Headline[] = [];
   for (const item of items) {
     const title = stripTags(text(item.querySelector('title')));
-    const linkNode = item.querySelector('link');
+    // Atom entries can carry several links; the article is the "alternate" one (or the one without rel).
+    const links = [...item.querySelectorAll('link')];
+    const linkNode = links.find((node) => !node.getAttribute('rel') || node.getAttribute('rel') === 'alternate') ?? links[0];
     const link = safeLink(linkNode?.getAttribute('href') || text(linkNode));
     const when = text(item.querySelector('pubDate')) || text(item.querySelector('published')) || text(item.querySelector('updated')) || text(item.getElementsByTagName('dc:date')[0]);
     const time = Date.parse(when);

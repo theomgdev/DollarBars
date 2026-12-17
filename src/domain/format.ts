@@ -10,12 +10,16 @@ export function currencySign(code: string): string | undefined {
 /** Compact money: $62.4M, ₺1.2B, 0.83 BTC. */
 export function formatNotional(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) return '—';
-  const absolute = Math.abs(value);
-  const suffix = absolute >= 1e12 ? 'T' : absolute >= 1e9 ? 'B' : absolute >= 1e6 ? 'M' : absolute >= 1e3 ? 'K' : '';
-  const divisor = { T: 1e12, B: 1e9, M: 1e6, K: 1e3, '': 1 }[suffix];
+  const steps: Array<[string, number]> = [['T', 1e12], ['B', 1e9], ['M', 1e6], ['K', 1e3], ['', 1]];
+  let index = steps.findIndex(([, size]) => Math.abs(value) >= size);
+  if (index < 0) index = steps.length - 1;
+  const digitsFor = (scaled: number) => (Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2);
+  const round = (scaled: number) => Number(scaled.toFixed(digitsFor(scaled)));
+  // 999,999 rounds to 1000K; it reads as $1M.
+  if (index > 0 && Math.abs(round(value / steps[index][1])) >= 1000) index -= 1;
+  const [suffix, divisor] = steps[index];
   const scaled = value / divisor;
-  const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
-  const number = `${scaled.toLocaleString('en-US', { maximumFractionDigits: digits })}${suffix}`;
+  const number = `${scaled.toLocaleString('en-US', { maximumFractionDigits: digitsFor(scaled) })}${suffix}`;
   const sign = currencySign(currency);
   if (sign) return `${sign}${number}`;
   return currency ? `${number} ${currency}` : number;

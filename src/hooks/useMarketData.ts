@@ -79,7 +79,9 @@ export function useMarketData(provider: Provider, instrument: Instrument, window
       const now = Date.now();
       const current = floorMinute(now);
       const from = lastClosedRef.current + MINUTE;
-      if (from <= current - MINUTE && current - from > provider.pageMinutes(instrument) * MINUTE) {
+      // Anything older than the last five minutes comes through the history loader, so a gap of
+      // any length (a sleeping laptop, a dropped socket) is filled, not skipped.
+      if (from < current - (5 * MINUTE)) {
         appendClosed(await loadHistory(provider, ctx, instrument, from, now, { signal }));
       }
       const recentFrom = Math.max(lastClosedRef.current + MINUTE, current - (5 * MINUTE));
@@ -116,8 +118,9 @@ export function useMarketData(provider: Provider, instrument: Instrument, window
     const startPolling = () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let failures = 0;
+      let running = false;
       const tick = async () => {
-        if (signal.aborted) return;
+        if (signal.aborted || running) return;
         if (document.hidden) {
           setLiveStatus('paused');
           return;
@@ -125,6 +128,7 @@ export function useMarketData(provider: Provider, instrument: Instrument, window
         if (!navigator.onLine) {
           setLiveStatus('offline');
         } else {
+          running = true;
           try {
             await catchUp();
             failures = 0;
@@ -135,6 +139,8 @@ export function useMarketData(provider: Provider, instrument: Instrument, window
             failures += 1;
             setLiveError(toMarketError(reason).message);
             setLiveStatus('failing');
+          } finally {
+            running = false;
           }
         }
         timer = setTimeout(tick, provider.pollMs * Math.min(4, 2 ** failures));
