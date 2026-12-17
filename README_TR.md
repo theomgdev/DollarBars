@@ -1,0 +1,189 @@
+# DollarBars
+
+English: [README.md](README.md)
+
+Yatay ekseni zaman değil **işlem gören para** olan mumlar. "Dakikada bir mum" yerine
+"belli bir dolar tutarı el değiştirdikçe bir mum": bir likidasyon dalgası onlarca ayrıntılı
+muma yayılır, sakin bir gece bir iki muma sığar. Fiyat hareketine hacimden bakan bir balıkgözü
+mercek gibi düşünülebilir.
+
+**Canlı sürüm:** https://theomgdev.github.io/DollarBars/
+
+DollarBars bu mumların üstüne kurulmuş tam bir işlem çalışma alanıdır: çoklu grafik düzenleri,
+indikatörler, çizimler, kâğıt üstünde işlem (paper trading), birbirini yapı taşı olarak
+kullanabilen JavaScript stratejileri, haber etkisi, akış tarayıcı, piyasa karşılaştırma ve
+replay ile pratik. Sunucusu yoktur, statik bir sitedir; her şey tarayıcınızda çalışır.
+
+## Neden zaman mumu değil de para mumu
+
+Zaman mumu (1 dk, 1 sa, 1 gün) ne kadar işlem olduğuna bakmadan *sabit bir sürede* ne olduğunu
+gösterir:
+
+- Sert, yüksek hacimli bir likidasyon ile ölü, sığ bir saat, 1 saatlik grafikte birer mum
+  alır; oysa birinde yüz kat daha fazla bilgi vardır.
+- Birçok indikatörün dayandığı istatistik varsayımları (aşağı yukarı bağımsız, normale yakın
+  getiriler), mumlar saate göre değil *işleme göre* örneklendiğinde daha iyi tutar. Bu, piyasa
+  mikroyapısı çalışmalarında uzun süredir bilinen bir fikirdir (dollar bars / volume bars).
+
+DollarBars şunu sorar: *"Sabit bir para bütçesine ulaşmak için kaç dakikalık veri gerekiyor?"*
+Bütçe dolduğu anda mum kapanır. Yoğun dönemler büyür, sakin dönemler küçülür. Hiçbir fiyat
+uydurulmaz; her mum gerçek, kapanmış 1 dakikalık OHLCV mumlarından kurulur.
+
+## Bir para mumu nasıl kurulur
+
+1. **Kaynak çözünürlüğü.** Seçilen süre için 1 dakikalık OHLCV mumları çekilir; halka açık
+   piyasa API'lerinin verdiği en ince çözünürlük budur.
+2. **Hacim birimi.** Yüklü geçmişte **en çok para dönen tek dakika** bulunur. Bu değer
+   bölünmez birimdir; tanım gereği başka hiçbir dakika onu aşamaz, bu yüzden bir dakika asla
+   yapay alt mumlara bölünmek zorunda kalmaz.
+3. **Biriktirme.** Boş bir mumdan başlanır, dakikalar sırayla eklenir. Biriken para hedefe
+   (`birim × çarpan`) ulaştığı anda mum kapanır ve yenisi başlar.
+4. **Uydurma yok.** Bir dakika her zaman bütün tutulur. Hedefi aşarsa mum biraz fazlasıyla
+   kapanır; dakika içi fiyat yolu uydurulmaz, çünkü 1 dakikalık OHLCV bunun sırasını bilmez.
+
+Algoritma `src/domain/volumeBars.ts` içinde, davranış testleri `src/domain/volumeBars.test.ts`
+içindedir.
+
+## Veri kaynakları
+
+| Kaynak | Piyasalar | 1 dk geçmiş | Ciro | Canlı | Kurulum |
+|---|---|---|---|---|---|
+| Binance | Spot kripto | 90 gün | Gerçek (quote hacmi) | WebSocket | Yok. Bölgesel engelde `data-api.binance.vision` |
+| Bybit | Spot kripto | 90 gün | Gerçek | 10 sn'de bir | Yok |
+| OKX | Spot kripto | 30 gün | Gerçek | 10 sn'de bir | Yok |
+| Coinbase Exchange | Spot kripto | 30 gün | Tahmini | 10 sn'de bir | Yok |
+| Yahoo Finance | Dünya genelinde hisse, ETF, endeks, vadeli, döviz (`AAPL`, `^GSPC`, `XU100.IS`) | Yaklaşık 30 gün | Tahmini | 15 sn'de bir (borsa gecikmesi geçerli) | Kendi CORS proxy'niz |
+| Twelve Data | Hisse, ETF, endeks, döviz, kripto | Plana bağlı | Tahmini | 60 sn'de bir | twelvedata.com'dan ücretsiz anahtar |
+
+"Tahmini", kaynağın para değil adet bildirdiği anlamına gelir; ciro
+`hacim × (yüksek + düşük + kapanış) / 3` ile yaklaşık hesaplanır ve uygulama bunu belirtir.
+
+### CORS proxy (hisse, endeks ve haberler)
+
+Yahoo ve çoğu haber akışı CORS başlığı göndermez, tarayıcının bir aracıya ihtiyacı olur.
+`proxy/cloudflare-worker.js`, DollarBars'ın kullandığı halka açık, salt okunur uç noktaları
+ileten hazır bir Cloudflare Worker'dır: Yahoo grafik ve arama, borsaların mum ve fiyat uç
+noktaları ve yerleşik haber akışları (CoinDesk, Cointelegraph, Decrypt, Yahoo Finance
+başlıkları, GDELT).
+
+1. Ücretsiz bir Cloudflare hesabında: Workers & Pages → Create → Worker, dosyayı yapıştırın, Deploy.
+2. DollarBars → Settings → "CORS proxy for Yahoo Finance and news" alanına
+   `https://<worker-adınız>.workers.dev/?url={url}` yazın ve "Test with S&P 500" düğmesine basın.
+3. İsteğe bağlı worker değişkenleri:
+   - `ALLOWED_ORIGIN`: DollarBars adresiniz; başka siteler worker'ınızı kullanamaz.
+   - `FEED_HOSTS`: Haber panelinde eklediğiniz ek RSS alan adları, virgülle ayrılmış
+     (ör. `www.ft.com,feeds.bbci.co.uk`).
+
+Proxy yokken de Haber paneli kendi eklediğiniz olayları ve tarayıcıya doğrudan cevap veren
+akışları gösterir, hangi kaynağın proxy istediğini açıkça söyler. Ağınız bir kaynağı
+engellerse diğer kaynaklar da proxy üzerinden yeniden dener. Proxy adresi yalnızca
+tarayıcınızda tutulur.
+
+## Neler yapabilirsiniz
+
+Aşağıdakilerin hepsi para mumlarıyla çalışır. Zaman dilimi yoktur: ne kadar geçmiş
+yükleneceğini ve her mumun ne kadar para tutacağını seçersiniz, fareyle yakınlaşıp
+uzaklaşırsınız.
+
+| Bölüm | Ne yapar | Nerede |
+|---|---|---|
+| Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa" | Sağ üstte düzen menüsü |
+| İndikatörler | 23 yerleşik çalışma (SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
+| Çizimler | Trend çizgisi, ışın, yatay ve dikey çizgi, kutu, Fibonacci, ölçüm (hareket, süre, dönen para), sabitlenmiş VWAP, not. Sürükleme, stil, kilit, gizleme; piyasa başına saklanır | Sol ray, `Alt` + harf |
+| Kâğıt üstünde işlem | Canlı fiyatlarla sanal para: piyasa, limit ve stop emirleri, kâr al ve zarar durdur, ayarlanabilir komisyon, kayma ve kaldıraç. Emirler grafikte durur ve sürüklenebilir. Günlük, her işlemin nedenini saklar | `T` |
+| Scriptler | Kendi JavaScript indikatör ve stratejileriniz, ana iş parçacığı dışında çalışır. Scriptler birbirini yapı taşı olarak çağırır, tek ya da çok piyasada işlem yapar, geçmişte tam raporla test edilir ve bot olarak kâğıt üstünde canlı çalışabilir | `E` |
+| Alarmlar | Fiyat geçer, yükselir, düşer, çizilmiş bir çizgiye değer ya da "para hücum ediyor" (bir mum belirlenen dakikadan hızlı doldu). İzin verilirse tarayıcı bildirimi | `A` |
+| Haber ve akış | Kripto ve hisse akışlarından başlıklar, GDELT dünya haberleri ve kendi eklediğiniz olaylar. Her kaydın ardından gelen hareket ve paranın ne kadar hızlandığı, o piyasanın kendi sıradan hareketlerine göre sıralanır. Patlamalar, mumların her zamankinden kat kat hızlı dolduğu bölümleri işaretler | `N` |
+| Akış tarayıcı | Bir piyasa listesinde paranın şu an en hızlı nereye aktığını, arkasındaki hareket ve patlamalarla bulur | `S` |
+| Karşılaştırma | En fazla üç piyasayı grafiğin altında % değişim olarak, bu grafiğin para mumlarının kapanışında okur; her birinin ne kadar birlikte hareket ettiğini gösterir | `C` |
+| Replay | Geleceği gizler, geçmişte mum mum ilerler ya da 1× ile 10× arası oynatır. Yol boyunca al, sat, çevir ve kapat ile pratik yaparsınız; kararlarınız puanlanır | `R`, sonra `Space`, `←` `→` |
+| İzleme listesi | Canlı fiyat, 24 saatlik değişim ve ciro ile listeler. Satırlar sürüklenerek sıralanır | `W` |
+| Komut paleti | Tüm piyasalar ve tüm komutlar tek arama kutusunda | `Ctrl` `K` |
+
+### Bir dakikada scriptler
+
+İndikatör her mumda bir kez, eskiden yeniye çalışır ve ne çizileceğini döndürür:
+
+```js
+indicator({
+  name: 'Distance from fair',
+  inputs: { length: 20 },
+  levels: [0],
+  onBar({ bar, ta, inputs }) {
+    const fair = ta.ema(bar.close, inputs.length);
+    return { distance: (bar.close / fair - 1) * 100 };
+  },
+});
+```
+
+Strateji her mum kapanışında sermayenin ne kadarını piyasada istediğini döndürür
+(1 = tamamen long, 0 = düz, -0.5 = yarı short). Emirler bir sonraki dakikanın açılışında
+dolar; strateji az önce gördüğü fiyattan işlem yapamaz.
+
+```js
+strategy({
+  name: 'Ensemble',
+  onBar({ use }) {
+    const trend = use('Trend rider').weight;     // başka bir strateji
+    const panic = use('Buy the panic').weight;   // ve bir başkası
+    const votes = [trend, panic].filter(Number.isFinite);
+    if (votes.length) return votes.reduce((a, b) => a + b, 0) / 2;
+  },
+});
+```
+
+- `use(ad, girdiler)` yerleşik bir indikatörü ya da başka bir scripti aynı mumlarda çalıştırır
+  ve son değerlerini verir (strateji için `.weight`).
+- `universe: ['BTCUSDT', 'ETHUSDT', ...]`, `onTicker` ve `onPortfolio` ile birden çok piyasada
+  aynı anda işlem yapılır; her piyasa mumlarını kendi hızında üretir.
+- `bar` içinde `open`, `high`, `low`, `close`, `volume`, `baseVolume`, `duration` (mumun dolma
+  süresi), `minutes` ve `live` vardır. `ta.tempo(n)` mumların her zamankinden ne kadar hızlı
+  dolduğunu söyler: piyasanın nabzı.
+- Backtest raporu getiri, Sharpe, Sortino, Calmar, düşüş, kazanma oranı, kâr faktörü, piyasada
+  kalma oranı, al-tut karşısında sermaye eğrisi, her işlem ve her dolum içerir.
+
+Editörde örnekler (Tempo, Effort vs result, Crowd mood, RSI with tempo filter, Trend rider,
+Buy the panic, Breakout with flow, Ensemble, Momentum rotation) ve tam bir başvuru belgesi vardır.
+
+### Klavye
+
+| Tuş | İşlev |
+|---|---|
+| `/` | Piyasa seç |
+| `Ctrl` `K` | Komut ve piyasa ara |
+| `1`–`5` | Geçmiş: 1, 3, 7, 30 ya da 90 gün |
+| `F` / `L` | Tümünü sığdır / en yeniye git |
+| `I` / `E` | İndikatörler / script editörü |
+| `C` / `R` | Karşılaştır / replay |
+| `W` `T` `N` `A` `S` | İzleme listesi, kâğıt işlem, haberler, alarmlar, tarayıcı |
+| `Alt` + harf | Çizim araçları (`Alt` `T` trend çizgisi, `Alt` `F` Fibonacci, ...) |
+| `?` / `Esc` | Yardım / kapat |
+
+### Verileriniz tarayıcınızda kalır
+
+Hesap da sunucu da yoktur. Ayarlar, izleme listeleri, çizimler, scriptler, kâğıt hesaplar,
+alarmlar ve haber notları bu tarayıcının yerel deposunda tutulur; indirilen geçmiş, sonraki
+açılış hızlı olsun diye IndexedDB'de saklanır. Sayfadan çıkan istekler yalnızca kullandığınız
+piyasa ve haber kaynaklarına, varsa kendi proxy'nize gider. Site verilerini silmek her şeyi
+siler.
+
+## Yerelde çalıştırma
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm run test
+npm run build     # dist/ klasörüne üretim derlemesi
+npm run lint
+```
+
+## Yayın
+
+`main` dalına push, `.github/workflows/deploy.yml` iş akışını çalıştırır: lint, test, derleme
+ve `dist/` klasörünün GitHub Pages'e yayını. Depo ayarlarında bir kez Pages → **Source: GitHub
+Actions** seçmek yeterlidir.
+
+## Uyarı
+
+DollarBars bir piyasa yapısı görselleştirme aracıdır. Buradaki hiçbir şey yatırım tavsiyesi
+değildir.

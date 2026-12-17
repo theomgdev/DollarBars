@@ -8,6 +8,13 @@ closest thing to a volume fisheye lens for price action.
 
 **Live demo:** https://theomgdev.github.io/DollarBars/
 
+Turkish version: [README_TR.md](README_TR.md)
+
+DollarBars is also a full trading workspace built on those candles: multi-chart layouts,
+indicators, drawings, paper trading, JavaScript strategies that use each other as building
+blocks, news impact, a flow screener, market comparison and replay practice. It is a static
+site with no backend; everything runs in your browser.
+
 ## Why volume bars instead of time bars
 
 A time-based candle (1m, 1h, 1d) tells you what happened *in a fixed duration*, regardless of
@@ -31,8 +38,7 @@ every bar is built strictly from real, already-closed 1-minute OHLCV candles.
 2. **The volume unit.** For the loaded history we find the single 1-minute candle with the
    **largest executed quote (dollar) volume**. That value becomes our indivisible unit — by
    construction no other minute in the dataset can exceed it, so a dollar bar is *never* forced
-   to split a source minute into a synthetic sub-candle. This is the "unit" the spec asked for:
-   "mum başına maksimum hacim... bizim hacim birimimiz."
+   to split a source minute into a synthetic sub-candle.
 3. **Accumulation.** Starting an empty bar, we add 1-minute candles in chronological order,
    tracking running OHLC and summed quote volume. The instant accumulated volume reaches the
    target threshold (`unit × scale multiplier`), the bar closes and a new one begins.
@@ -76,47 +82,120 @@ is set.
   exchange's missing CORS headers. Small direct adapters do the same job for the few endpoints
   DollarBars needs.
 
-### Yahoo Finance proxy (stocks and indices)
+### CORS proxy (stocks, indices and news)
 
-Yahoo sends no CORS headers, so the browser needs a relay. `proxy/cloudflare-worker.js` is a
-ready Cloudflare Worker that forwards only the public market-data endpoints DollarBars uses
-(Yahoo chart and search, plus the exchanges' candle and ticker endpoints):
+Yahoo and most news feeds send no CORS headers, so the browser needs a relay.
+`proxy/cloudflare-worker.js` is a ready Cloudflare Worker that forwards only the public,
+read-only endpoints DollarBars uses: Yahoo chart and search, the exchanges' candle and ticker
+endpoints, and the built-in news feeds (CoinDesk, Cointelegraph, Decrypt, Yahoo Finance
+headlines, GDELT).
 
 1. On a free Cloudflare account: Workers & Pages → Create → Worker, paste the file, Deploy.
-2. In DollarBars → Settings → "CORS proxy for Yahoo Finance", paste
+2. In DollarBars → Settings → "CORS proxy for Yahoo Finance and news", paste
    `https://<your-worker>.workers.dev/?url={url}` and press "Test with S&P 500".
-3. Optionally set the worker variable `ALLOWED_ORIGIN` to your DollarBars address.
+3. Optional worker variables:
+   - `ALLOWED_ORIGIN`: your DollarBars address, so other sites can't use the worker.
+   - `FEED_HOSTS`: extra RSS hosts you add in the News panel, comma separated
+     (for example `www.ft.com,feeds.bbci.co.uk`).
 
-The proxy setting is kept in your browser only. Other sources also retry through it if your
-network blocks them.
+Without a proxy, the News panel still shows the events you add and any feed that answers the
+browser directly, and says plainly which sources need the proxy. Other sources also retry
+through the proxy when your network blocks them. The proxy address is kept in your browser only.
 
-## Using it
+## What you can do
 
-- **Choose a market:** click the market name or press `/`. Pick a source on the left; search or
-  type any symbol the source supports.
-- **History** (1D to 90D) and **candle size** (1× to 25× the busiest minute) are in the toolbar.
-  Your choice is kept in the address, so a link reopens the same view.
-- **Live:** the status next to the price says whether data is streaming, polling, reconnecting,
-  paused (hidden tab) or offline. The candle that is still filling is shown in the side panel.
-- **Indicators:** press `I` or the Indicators button. 23 studies in five groups: SMA, EMA, WMA,
-  Hull and rolling VWAP; Bollinger, Keltner and Donchian; Parabolic SAR, SuperTrend, Ichimoku, ADX/DMI
-  and Aroon; RSI, MACD, Stochastic, Stochastic RSI, CCI, Williams %R and rate of change; ATR, MFI and
-  OBV. Each one can be switched on and off, tuned and recoloured, and several copies can run side by
-  side (EMA 21 and EMA 50, say). Overlays sit on the price; oscillators get their own pane, and the
-  pane edges can be dragged. Click a reading on the chart to edit that study.
-  Every length counts **dollar candles**, not minutes: RSI 14 is the last 14 equal slices of money
-  traded. Volume-weighted studies (MFI, OBV, VWAP) are offered too, with a note that they mostly track
-  price here, since every candle holds about the same money.
-- **Settings:** ink or paper theme, candle colours, local time or UTC, the time-per-candle strip,
-  the proxy, the Twelve Data key, and clearing downloaded history.
-- **Keys:** `/` market, `1`–`5` history, `F` fit all, `L` latest, `I` indicators, `?` help, `Esc` close.
+Everything below runs on dollar candles. There are no timeframes: you change how much history
+is loaded and how much money each candle holds, and zoom in or out with the mouse.
+
+| Area | What it does | Where |
+|---|---|---|
+| Charts | 1, 2, 3 or 4 charts side by side, each with its own market, history and candle size. Optional linked crosshairs and "same market everywhere" | Layout menu, top right |
+| Indicators | 23 built-in studies (SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
+| Drawings | Trend line, ray, horizontal and vertical lines, box, Fibonacci, measure (move, time and money traded), anchored VWAP, notes. Drag, restyle, lock, hide; kept per market | Left rail, `Alt` + letter |
+| Paper trading | Pretend money at live prices: market, limit and stop orders, take profit and stop loss, fees, slippage and leverage you set. Orders sit on the chart and can be dragged. A journal keeps why you took each trade | `T` |
+| Scripts | Your own JavaScript indicators and strategies, run off the main thread. Scripts call each other as building blocks, trade one market or many, are tested on history with a full report, and can run live on paper as bots | `E` |
+| Alerts | Price crosses, rises to, falls to, touches a drawn line, or "money rushes in" (a candle filled faster than a set number of minutes). Browser notifications when allowed | `A` |
+| News and flow | Headlines from crypto and stock feeds plus GDELT world news, and events you add yourself. Each item gets the move after it and how much faster money arrived, ranked against that market's own ordinary moves. Bursts mark stretches where candles filled several times faster than usual | `N` |
+| Flow screener | Scans a list of markets for where money is arriving fastest right now, with the move and the bursts behind it | `S` |
+| Compare | Up to three other markets drawn under the chart as % change, read at the close of this chart's dollar candles, with how closely each moves in step | `C` |
+| Replay | Hides the future and steps through the past one candle at a time, or plays it at 1× to 10×. Buy, sell, flip and close along the way to practise; your calls are scored | `R`, then `Space`, `←` `→` |
+| Watchlist | Lists with live last price, 24 h change and turnover. Drag rows to reorder | `W` |
+| Command palette | Every market and every command in one search box | `Ctrl` `K` |
+
+### Scripts in one minute
+
+An indicator runs once per candle, oldest first, and returns what to draw:
+
+```js
+indicator({
+  name: 'Distance from fair',
+  inputs: { length: 20 },
+  levels: [0],
+  onBar({ bar, ta, inputs }) {
+    const fair = ta.ema(bar.close, inputs.length);
+    return { distance: (bar.close / fair - 1) * 100 };
+  },
+});
+```
+
+A strategy returns how much of your equity it wants in the market after each candle closes
+(1 = all in long, 0 = flat, -0.5 = half short). Orders fill at the next minute's open, so a
+strategy can't trade on a price it has just seen.
+
+```js
+strategy({
+  name: 'Ensemble',
+  onBar({ use }) {
+    const trend = use('Trend rider').weight;     // another strategy
+    const panic = use('Buy the panic').weight;   // and another
+    const votes = [trend, panic].filter(Number.isFinite);
+    if (votes.length) return votes.reduce((a, b) => a + b, 0) / 2;
+  },
+});
+```
+
+- `use(name, inputs)` runs a built-in indicator or another script on the same candles and hands
+  back its latest values (`.weight` for a strategy).
+- `universe: ['BTCUSDT', 'ETHUSDT', ...]` with `onTicker` and `onPortfolio` trades several markets
+  at once; each market makes its candles at its own pace.
+- `bar` carries `open`, `high`, `low`, `close`, `volume`, `baseVolume`, `duration` (how long the
+  candle took to fill), `minutes` and `live`. `ta.tempo(n)` tells you how much faster than usual
+  candles are filling: the heartbeat of the market.
+- The backtest report has return, Sharpe, Sortino, Calmar, drawdown, win rate, profit factor,
+  exposure, the equity curve against buy-and-hold, every trade and every fill.
+
+The editor ships with examples (Tempo, Effort vs result, Crowd mood, RSI with tempo filter,
+Trend rider, Buy the panic, Breakout with flow, Ensemble, Momentum rotation) and a full
+reference.
+
+### Keyboard
+
+| Key | Action |
+|---|---|
+| `/` | Choose a market |
+| `Ctrl` `K` | Search commands and markets |
+| `1`–`5` | History: 1, 3, 7, 30 or 90 days |
+| `F` / `L` | Fit all / jump to latest |
+| `I` / `E` | Indicators / script editor |
+| `C` / `R` | Compare / replay |
+| `W` `T` `N` `A` `S` | Watchlist, paper trade, news, alerts, screener |
+| `Alt` + letter | Drawing tools (`Alt` `T` trend line, `Alt` `F` Fibonacci, ...) |
+| `?` / `Esc` | Help / close |
+
+### Your data stays in your browser
+
+There is no account and no server. Settings, watchlists, drawings, scripts, paper accounts,
+alerts and news notes are kept in this browser's local storage, and downloaded history is cached
+in IndexedDB so the next visit loads faster. The only requests that leave the page go to the market and news sources you use,
+and through your own proxy if you set one. Clearing site data removes everything.
 
 ## Stack
 
 - React 19 + TypeScript, Vite build
 - [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) (TradingView's own
   open-source charting library) rendering the candles on an **ordinal** (volume-bucket) axis
-- Vitest for the domain logic and data-pagination test suites
+- CodeMirror for the script editor; scripts run in a Web Worker
+- Vitest for the domain logic, script engine, paper trading and data-paging test suites
 - Zero backend — pure static site, deployable to GitHub Pages as-is
 
 ## Running locally
@@ -133,13 +212,16 @@ npm run lint
 
 ```
 src/
-  domain/      volume-bar algorithm, live-minute merge, formatting, and their tests
-  data/        HTTP errors, session history cache and paging, provider adapters
-  hooks/       market data + live updates, settings, recents, URL state
-  components/  chart, market picker, settings, help, loading/error states, side panel
+  domain/      dollar-bar algorithm, indicators, drawings, flow, news impact, compare
+  data/        HTTP with proxy fallback, history cache and paging, providers, news feeds
+  script/      script engine, TA library, backtester, Web Worker runtime, examples
+  trade/       paper trading engine and journal
+  state/       stores: workspace, alerts, drawings, news, paper, bots, replay, screener
+  hooks/       market data, live updates, chart layers, script studies, compare, news
+  components/  charts, panes, dock panels, script editor, dialogs
   styles/      the ink and paper themes
-  App.tsx      the dashboard
-proxy/         Cloudflare Worker for Yahoo Finance
+  App.tsx      the workspace
+proxy/         Cloudflare Worker for Yahoo Finance, exchanges and news feeds
 ```
 
 ## Deployment
