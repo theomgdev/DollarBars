@@ -15,6 +15,8 @@ export interface Impact {
   traded: number;
   /** How the move compares with this market's usual move over the same span (1 = ordinary). */
   size: number;
+  /** Share of this market's ordinary windows of the same length that moved less, 0 to 1. */
+  rank?: number;
   verdict: 'moved' | 'stirred' | 'quiet' | 'pending';
 }
 
@@ -41,9 +43,9 @@ export function tradedBetween(bars: readonly DollarBar[], from: number, to: numb
   return traded;
 }
 
-/** The typical absolute percent move over `span`, from consecutive windows across the candles. */
-export function usualMove(bars: readonly DollarBar[], span: number): number {
-  if (bars.length < 3) return 0;
+/** Every absolute percent move over `span` in consecutive windows across the candles, smallest first. */
+export function spanMoves(bars: readonly DollarBar[], span: number): number[] {
+  if (bars.length < 3) return [];
   const first = bars[0].startTime;
   const last = bars[bars.length - 1].startTime + bars[bars.length - 1].durationMs;
   const moves: number[] = [];
@@ -52,12 +54,40 @@ export function usualMove(bars: readonly DollarBar[], span: number): number {
     const b = priceAt(bars, start + span);
     if (a && b) moves.push(Math.abs((b / a - 1) * 100));
   }
-  if (!moves.length) return 0;
-  moves.sort((x, y) => x - y);
-  return moves[Math.floor(moves.length / 2)];
+  return moves.sort((x, y) => x - y);
 }
 
-export function impactAt(bars: readonly DollarBar[], time: number, span = 60 * 60_000, usual?: number, now = Date.now()): Impact | undefined {
+/** How big moves over one span usually are for this market: the median, and the whole spread when there is enough of it. */
+export interface MoveScale {
+  usual: number;
+  sorted: number[];
+}
+
+export function moveScale(bars: readonly DollarBar[], span: number): MoveScale {
+  const sorted = spanMoves(bars, span);
+  return { usual: sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0, sorted };
+}
+
+/** The typical absolute percent move over `span`, from consecutive windows across the candles. */
+export function usualMove(bars: readonly DollarBar[], span: number): number {
+  return moveScale(bars, span).usual;
+}
+
+/** Share of ordinary windows whose move was smaller than `move`, 0 to 1. */
+function rankOf(sorted: number[], move: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] < move) lo = mid + 1; else hi = mid;
+  }
+  return lo / sorted.length;
+}
+
+/** Fewer ordinary windows than this, and the verdict falls back to multiples of the usual move. */
+const MIN_WINDOWS = 20;
+
+export function impactAt(bars: readonly DollarBar[], time: number, span = 60 * 60_000, scale?: MoveScale | number, now = Date.now()): Impact | undefined {
   if (!bars.length) return undefined;
   const first = bars[0].startTime;
   const end = bars[bars.length - 1].startTime + bars[bars.length - 1].durationMs;
@@ -77,16 +107,22 @@ export function impactAt(bars: readonly DollarBar[], time: number, span = 60 * 6
   const after = tradedBetween(bars, time, until);
   const before = tradedBetween(bars, time - (until - time), time);
   const move = (finish / start - 1) * 100;
-  const typical = usual ?? usualMove(bars, span);
-  const size = typical > 0 ? Math.abs(move) / typical : 0;
+  const measured = typeof scale === 'number' ? { usual: scale, sorted: [] } : scale ?? moveScale(bars, span);
+  const size = measured.usual > 0 ? Math.abs(move) / measured.usual : 0;
+  const rank = measured.sorted.length >= MIN_WINDOWS ? rankOf(measured.sorted, Math.abs(move)) : undefined;
   const flow = before > 0 ? after / before : after > 0 ? Infinity : 1;
   const complete = until - time >= span * 0.95 || now - time >= span;
+  // Tuned on simulated fat-tailed markets so that a random moment reads "moved" about one time
+  // in twenty and "stirred" about one in six: a verdict should mean the news stood out.
   let verdict: Impact['verdict'];
+  const big = rank !== undefined ? rank >= 0.95 : size >= 3.5;
+  const fair = rank !== undefined ? rank >= 0.85 : size >= 2.5;
+  const some = rank !== undefined ? rank >= 0.8 : size >= 2.2;
   if (!complete) verdict = 'pending';
-  else if (size >= 2.5 || (size >= 1.5 && flow >= 2)) verdict = 'moved';
-  else if (size >= 1.5 || flow >= 1.8) verdict = 'stirred';
+  else if (big || (fair && flow >= 2.5)) verdict = 'moved';
+  else if (some || flow >= 2.2) verdict = 'stirred';
   else verdict = 'quiet';
-  return { move, up: (high / start - 1) * 100, down: (low / start - 1) * 100, flow, traded: after, size, verdict };
+  return { move, up: (high / start - 1) * 100, down: (low / start - 1) * 100, flow, traded: after, size, rank, verdict };
 }
 
 export interface Burst {

@@ -38,6 +38,17 @@ describe('impact', () => {
     expect(news.verdict).toBe('moved');
   });
 
+  it('ranks a move against the market\'s own spread of moves when there are enough of them', () => {
+    const list = bars(calm);
+    const scale = { usual: 0.2, sorted: Array.from({ length: 40 }, (_, k) => k / 20) };
+    const impact = impactAt(list, 50 * MIN, 30 * MIN, scale, Infinity)!;
+    expect(impact.rank).toBeGreaterThanOrEqual(0);
+    expect(impact.rank).toBeLessThan(0.95);
+    const tiny = impactAt(list, 50 * MIN, 30 * MIN, { usual: 0.01, sorted: new Array(40).fill(0.0001) }, Infinity)!;
+    expect(tiny.rank).toBe(1);
+    expect(tiny.verdict).toBe('moved');
+  });
+
   it('waits while the horizon has not passed', () => {
     const list = bars(calm);
     const last = list[list.length - 1];

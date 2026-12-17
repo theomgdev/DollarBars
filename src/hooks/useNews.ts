@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import type { DollarBar, Instrument } from '../domain/types';
-import { impactAt, marketWords, mentions, usualMove, type Impact } from '../domain/impact';
+import { impactAt, marketWords, mentions, moveScale, type Impact } from '../domain/impact';
 import type { Headline } from '../data/news';
 import { quoteKey } from '../data/priceHub';
 import { feeds, newsPrefs, type MarketEvent } from '../state/news';
@@ -42,22 +42,23 @@ export function useNews(instrument: Instrument, allBars: readonly DollarBar[]) {
   const feed = useStore(feeds, (all) => all[key]);
   const prefs = useStore(newsPrefs);
   const span = prefs.horizon * 60_000;
-  const usual = useMemo(() => usualMove(bars, span), [bars, span]);
+  const scale = useMemo(() => moveScale(bars, span), [bars, span]);
+  const usual = scale.usual;
   const words = useMemo(() => marketWords(instrument.base, instrument.name), [instrument.base, instrument.name]);
 
   const lastEnd = bars.length ? bars[bars.length - 1].startTime + bars[bars.length - 1].durationMs : 0;
   const headlines = useMemo<ScoredHeadline[]>(() => (feed?.items ?? []).map((item) => {
-    const impact = impactAt(bars, item.time, span, usual);
+    const impact = impactAt(bars, item.time, span, scale);
     return { ...item, names: mentions(`${item.title} ${item.summary ?? ''}`, words), impact, waiting: !impact && item.time >= lastEnd };
-  }), [feed, bars, span, usual, words, lastEnd]);
+  }), [feed, bars, span, scale, words, lastEnd]);
 
   const events = useMemo<ScoredEvent[]>(() => prefs.events
     .filter((event) => event.key === '' || event.key === key)
     .map((event) => {
-      const impact = event.time <= Date.now() ? impactAt(bars, event.time, span, usual) : undefined;
+      const impact = event.time <= Date.now() ? impactAt(bars, event.time, span, scale) : undefined;
       return { ...event, impact, waiting: !impact && event.time >= lastEnd };
     }),
-  [prefs.events, key, bars, span, usual, lastEnd]);
+  [prefs.events, key, bars, span, scale, lastEnd]);
 
   return { key, feed, prefs, headlines, events, usual, bars };
 }

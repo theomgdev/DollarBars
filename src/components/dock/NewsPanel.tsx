@@ -44,7 +44,9 @@ function ImpactLine({ impact, waiting, outside }: { impact?: Impact; waiting?: b
     <span className={`impact verdict-${impact.verdict}`}>
       <b className={impact.move >= 0 ? 'up' : 'down'}>{formatPercent(impact.move)}</b>
       <span title="Dollars traded after the moment, against the same span before it">{flowText(impact.flow)}</span>
-      <span className="impact-tag">{VERDICT_LABEL[impact.verdict]}</span>
+      <span className="impact-tag" title={impact.rank !== undefined ? `Bigger than ${Math.round(impact.rank * 100)}% of this market's ordinary moves over the same span` : undefined}>
+        {VERDICT_LABEL[impact.verdict]}
+      </span>
     </span>
   );
 }
@@ -133,7 +135,8 @@ export default function NewsPanel({ settings, timeZone, onOpenSettings }: NewsPa
 
       <p className="news-note">
         Measured on this chart’s candles: the price move in the {horizonLabel} after each moment, and dollars traded in that time against
-        the same time before. “Moved” means well beyond this market’s usual {horizonLabel} move.
+        the same time before. “Moved” means a bigger {horizonLabel} move than 19 in 20 ordinary ones on this chart, or a large move
+        with money rushing in. “Stirred” is about the top one in five.
       </p>
     </div>
   );
