@@ -17,8 +17,8 @@
 .kind-tag.strategy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 
 /* Editor */
-.editor-shell { display: grid; grid-template-columns: 190px minmax(0, 1fr) 260px; height: 100%; min-height: 0; }
-.script-list { border-right: 1px solid var(--rule); overflow: auto; padding: 8px 6px 12px; }
+.editor-shell { display: grid; grid-template-columns: 210px minmax(0, 1fr) 260px; height: 100%; min-height: 0; }
+.script-list { border-right: 1px solid var(--rule); overflow: hidden auto; min-width: 0; padding: 8px 6px 12px; }
 .script-list h4 { margin: 12px 6px 4px; font: 600 0.68rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
 .script-list ul { list-style: none; margin: 0; padding: 0; }
 .script-list li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; background: none; text-align: left; color: var(--ink-2); font-size: 0.84rem; cursor: pointer; border-radius: var(--radius); }
@@ -27,7 +27,7 @@
 .script-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .on-chart { color: var(--accent); font-size: 0.6rem; }
 .script-new { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 0 2px; }
-.script-new .button { padding: 4px 6px; }
+.script-new .button { padding: 4px; gap: 4px; justify-content: center; min-width: 0; white-space: nowrap; }
 .script-list .bench-note { padding: 0 6px; }
 .script-list .legend { display: flex; align-items: center; gap: 6px; margin: 14px 6px 0; font-size: 0.72rem; color: var(--ink-3); }
 .script-list .legend .kind-dot + .kind-dot, .script-list .legend .kind-dot.strategy { margin-left: 6px; }
