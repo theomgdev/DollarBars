@@ -174,10 +174,17 @@ export default function App() {
     ...MULTIPLIERS.map((value) => ({ id: `x${value}`, group: 'Candle size', label: `Candle size ${value}× the busiest minute`, run: () => setMultiplier(value) })),
     ...LAYOUTS.map((item) => ({ id: `layout-${item.id}`, group: 'Layout', label: `Layout: ${item.label}`, run: () => setLayout(item.id) })),
     { id: 'watch-add', group: 'Watchlist', label: `Add ${pairLabel(instrument)} to the watchlist`, run: () => addToWatchlist(instrument) },
-    { id: 'dock-watch', group: 'Panels', label: 'Watchlist', run: () => openDock('watchlist') },
+    { id: 'dock-watch', group: 'Panels', label: 'Watchlist', hint: 'W', run: () => openDock('watchlist') },
+    { id: 'dock-trade', group: 'Panels', label: 'Paper trade', hint: 'T', run: () => openDock('trade') },
     { id: 'dock-details', group: 'Panels', label: 'Candle details', run: () => openDock('details') },
+    { id: 'dock-news', group: 'Panels', label: 'News & flow', hint: 'N', run: () => openDock('news') },
+    { id: 'dock-alerts', group: 'Panels', label: 'Alerts', hint: 'A', run: () => openDock('alerts') },
+    { id: 'dock-screener', group: 'Panels', label: 'Flow screener', hint: 'S', run: () => openDock('screener') },
+    { id: 'dock-objects', group: 'Panels', label: 'Drawings & studies', run: () => openDock('objects') },
     { id: 'drawer-editor', group: 'Panels', label: 'Script editor', hint: 'E', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'editor' }) },
     { id: 'drawer-tester', group: 'Panels', label: 'Strategy report', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'tester' }) },
+    { id: 'drawer-orders', group: 'Panels', label: 'Orders & positions', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'orders' }) },
+    { id: 'drawer-journal', group: 'Panels', label: 'Trade journal', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'journal' }) },
     { id: 'theme', group: 'Settings', label: `Switch to the ${theme === 'ink' ? 'paper' : 'ink'} theme`, run: () => updateSettings({ theme: theme === 'ink' ? 'paper' : 'ink' }) },
     { id: 'settings', group: 'Settings', label: 'Settings', run: () => setPanel('settings') },
     { id: 'help', group: 'Help', label: 'How to read dollar candles', hint: '?', run: () => setPanel('help') },
@@ -245,7 +252,7 @@ export default function App() {
 
         <nav className="tools" aria-label="App">
           <button type="button" className="search-button" onClick={() => setPanel('palette')} title="Search commands and markets">
-            <span>Search or jump to…</span><kbd>Ctrl K</kbd>
+            <span className="search-long">Search or jump to…</span><span className="search-short">Search</span><kbd>Ctrl K</kbd>
           </button>
           <button type="button" className="tool" onClick={() => setPanel('help')}>Guide</button>
           <button type="button" className="tool" onClick={() => setPanel('settings')}>Settings</button>

@@ -68,6 +68,7 @@
   font-size: 0.84rem;
   cursor: pointer;
 }
+.search-button .search-short { display: none; }
 .search-button:hover { color: var(--ink-2); border-color: var(--ink-3); }
 
 .icon { display: block; flex: none; }
@@ -257,8 +258,9 @@
 /* ── small screens ────────────────────────────────────────────────── */
 
 @media (max-width: 1080px) {
-  .search-button span { display: none; }
-  .search-button { gap: 0; padding: 5px 6px; }
+  .search-button .search-long, .search-button kbd { display: none; }
+  .search-button .search-short { display: inline; }
+  .search-button { gap: 0; padding: 5px 10px; }
 }
 
 @media (max-width: 860px) {
@@ -333,7 +335,7 @@
 .ticket-foot { margin: 4px 0 0; color: var(--ink-3); font-size: 0.74rem; }
 
 /* Drawing tools on the active chart */
-.draw-rail { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); z-index: 6; display: flex; flex-direction: column; gap: 1px; padding: 3px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--rule); border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.draw-rail { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); z-index: 6; max-height: calc(100% - 44px); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1px; padding: 3px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--rule); border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
 .draw-rail.is-closed { background: transparent; border-color: transparent; box-shadow: none; }
 .draw-rail.is-closed .draw-btn { background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--rule); }
 .draw-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ink-3); cursor: pointer; }

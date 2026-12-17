@@ -29,7 +29,11 @@ export function DrawTools({ instrument, instrumentKey, layer }: DrawToolsProps) 
   const ui = useStore(drawUi);
   const items = useStore(drawings, (state) => state.items);
   const alertList = useStore(alerts, (state) => state.alerts);
-  const [open, setOpen] = useState(() => localStorage.getItem('dollarbars:drawrail') !== 'closed');
+  // On a phone the rail would cover the candles, so it starts folded there.
+  const [open, setOpen] = useState(() => {
+    const saved = localStorage.getItem('dollarbars:drawrail');
+    return saved ? saved !== 'closed' : window.innerWidth > 720;
+  });
   const selected = items.find((item) => item.id === ui.selected && item.key === instrumentKey);
   const mine = items.filter((item) => item.key === instrumentKey);
   const textRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);

@@ -42,13 +42,43 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           The last candle keeps filling as trades arrive. Its dashed outline in the side panel means the current minute
           is still trading and may change. Binance streams; other sources refresh every few seconds.
         </p>
+        <h3>Paper trading</h3>
+        <p>
+          The <b>Paper trade</b> panel buys and sells with pretend money at live prices: market, limit and stop orders,
+          take profit and stop loss, and a journal of why you took each trade. Orders show on the chart, and you can drag
+          them. Everything stays in this browser.
+        </p>
+        <h3>Scripts</h3>
+        <p>
+          The script editor (<kbd>E</kbd>) runs your own JavaScript indicators and strategies on dollar candles, off the
+          main thread. A script can use another one as a building block, read several markets at once, and be tested on
+          history before it trades on paper.
+        </p>
+        <h3>News and flow</h3>
+        <p>
+          <b>News &amp; flow</b> measures what happened after each headline or event you note: the move, and how much faster
+          money came in. Bursts are the stretches where candles filled several times faster than usual. The
+          <b> Flow screener</b> finds the markets where that is happening now.
+        </p>
+        <h3>Compare and replay</h3>
+        <p>
+          <b>Compare</b> draws other markets under the chart, read at the close of this market’s dollar candles, with how
+          closely each moves in step. <b>Replay</b> hides the future and steps through the past one candle at a time; buy
+          or sell along the way to practise your calls.
+        </p>
         <h3>Keyboard</h3>
         <dl className="keys">
           <dt><kbd>/</kbd></dt><dd>Choose a market</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search commands and markets</dd>
           <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>History window</dd>
           <dt><kbd>F</kbd></dt><dd>Fit the whole history</dd>
           <dt><kbd>L</kbd></dt><dd>Jump to the latest candles</dd>
           <dt><kbd>I</kbd></dt><dd>Indicators</dd>
+          <dt><kbd>E</kbd></dt><dd>Script editor</dd>
+          <dt><kbd>C</kbd></dt><dd>Compare with another market</dd>
+          <dt><kbd>R</kbd></dt><dd>Replay; then <kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step</dd>
+          <dt><kbd>W</kbd> <kbd>T</kbd> <kbd>N</kbd> <kbd>A</kbd> <kbd>S</kbd></dt><dd>Watchlist, paper trade, news, alerts, screener</dd>
+          <dt><kbd>Alt</kbd> + letter</dt><dd>Drawing tools (<kbd>Alt</kbd> <kbd>T</kbd> trend line)</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close any panel</dd>
         </dl>
         <p className="help-small">Not investment advice. Source code on <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">GitHub</a>.</p>
