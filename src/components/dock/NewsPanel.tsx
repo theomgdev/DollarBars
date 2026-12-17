@@ -156,7 +156,8 @@ function HeadlinesView({ instrument, settings, timeZone, items, feed, showSource
   const loading = feed?.loading ?? false;
   const errors = feed?.errors ?? [];
   const needProxy = errors.filter((error) => error.needsProxy);
-  const otherErrors = errors.filter((error) => !error.needsProxy);
+  const refused = errors.filter((error) => !error.needsProxy && error.message.startsWith('Your proxy refused'));
+  const otherErrors = errors.filter((error) => !error.needsProxy && !refused.includes(error));
   return (
     <>
       <div className="news-bar">
@@ -179,6 +180,12 @@ function HeadlinesView({ instrument, settings, timeZone, items, feed, showSource
           <b>{needProxy.map((error) => error.source).join(', ')} {needProxy.length === 1 ? "doesn't" : "don't"} let browsers read {needProxy.length === 1 ? 'it' : 'them'} directly.</b>
           <span>A free CORS proxy fixes that: the repo has a two-minute Cloudflare worker for it. Your events and bursts work without one.</span>
           {onOpenSettings && <button type="button" className="button ghost mini" onClick={onOpenSettings}>Open settings</button>}
+        </div>
+      )}
+      {refused.length > 0 && (
+        <div className="news-warn soft">
+          <b>Your proxy refused {refused.map((error) => error.source).join(', ')}.</b>
+          <span>If it is the DollarBars worker, redeploy it from proxy/cloudflare-worker.js. For feeds you added, list their hosts in the worker’s FEED_HOSTS setting.</span>
         </div>
       )}
       {otherErrors.map((error) => (

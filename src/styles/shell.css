@@ -443,3 +443,40 @@ textarea.draw-text:focus { height: 64px; }
 .event-form .ticket-go { padding: 7px; font-size: 0.86rem; }
 .news-add input { font-family: var(--sans); font-size: 0.8rem; }
 .news-warn .button { justify-self: start; margin-top: 4px; }
+
+/* Flow screener */
+.screener { gap: 8px; }
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.screen-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 0.74rem; color: var(--ink-3); }
+.screen-sort .check { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; color: var(--ink-2); }
+.screen-sort .check input { width: auto; }
+.screen-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.screen-row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 4px; border-bottom: 1px solid var(--rule); padding: 7px 0; }
+.screen-row.on { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.screen-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto 44px; grid-template-areas: "name price move pace" "spark spark signal signal" "sub sub sub sub";
+  align-items: center; gap: 3px 10px; background: none; border: 0; padding: 0 2px; text-align: left; color: inherit; font: inherit; cursor: pointer;
+}
+.screen-main:hover .screen-name b { color: var(--accent); }
+.screen-name { grid-area: name; display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.screen-name b { font-size: 0.86rem; }
+.screen-name i { font-style: normal; font: 0.66rem var(--mono); color: var(--ink-3); }
+.screen-price { grid-area: price; font: 0.76rem var(--mono); color: var(--ink-2); }
+.screen-move { grid-area: move; font: 600 0.74rem var(--mono); }
+.screen-move.up { color: var(--up); }
+.screen-move.down { color: var(--down); }
+.screen-pace { grid-area: pace; justify-self: end; font: 600 0.8rem var(--mono); }
+.signal-running .screen-pace, .signal-selling .screen-pace, .signal-absorbing .screen-pace, .signal-heating .screen-pace { color: var(--accent); }
+.flow-spark { grid-area: spark; display: block; }
+.flow-spark rect { fill: var(--rule-strong); }
+.flow-spark rect.now { fill: var(--accent); }
+.flow-spark line { stroke: var(--ink-3); stroke-width: 0.7; stroke-dasharray: 2 2; }
+.screen-signal { grid-area: signal; justify-self: end; font: 600 0.6rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 5px; border: 1px solid var(--rule-strong); color: var(--ink-3); }
+.signal-running .screen-signal { color: var(--up); border-color: var(--up); }
+.signal-selling .screen-signal { color: var(--down); border-color: var(--down); }
+.signal-absorbing .screen-signal { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.signal-heating .screen-signal { color: var(--accent); border-color: var(--accent); }
+.screen-sub { grid-area: sub; font: 0.66rem var(--mono); color: var(--ink-3); }
+.screen-wait { grid-column: 2 / -1; grid-row: 1; font-size: 0.72rem; color: var(--ink-3); }
+.ticket .segmented.mini button { font-family: var(--sans); white-space: nowrap; padding: 3px 9px; font-size: 0.76rem; }
+.ticket .button.mini { white-space: nowrap; }

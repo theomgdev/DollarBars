@@ -20,12 +20,12 @@ const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: strin
   { id: 'details', label: 'Candle details', icon: 'details' },
   { id: 'news', label: 'News & flow', icon: 'news', key: 'N' },
   { id: 'alerts', label: 'Alerts', icon: 'alerts', key: 'A' },
-  { id: 'screener', label: 'Flow screener', icon: 'screener' },
+  { id: 'screener', label: 'Flow screener', icon: 'screener', key: 'S' },
   { id: 'objects', label: 'Drawings & studies', icon: 'objects' },
 ];
 
 /** Tabs whose panels are finished; the rest stay off the rail until they are. */
-const READY = new Set<DockTab>(['watchlist', 'trade', 'details', 'news', 'alerts', 'objects']);
+const READY = new Set<DockTab>(['watchlist', 'trade', 'details', 'news', 'alerts', 'screener', 'objects']);
 const VISIBLE_TABS = DOCK_TABS.filter((item) => READY.has(item.id));
 
 interface DockProps {

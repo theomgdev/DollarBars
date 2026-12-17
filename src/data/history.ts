@@ -14,7 +14,9 @@ interface CacheEntry {
   touched: number;
 }
 
-const MAX_ENTRIES = 8;
+/** Memory budget: many small entries (the screener's two days per market) or a few long ones. */
+const MAX_ENTRIES = 48;
+const MAX_CANDLES = 1_200_000;
 const cache = new Map<string, CacheEntry>();
 
 export function cacheKey(inst: Pick<Instrument, 'provider' | 'symbol'>): string {
@@ -49,9 +51,16 @@ async function cachedEntry(key: string, persistent: boolean): Promise<CacheEntry
 }
 
 function evict(): void {
-  if (cache.size <= MAX_ENTRIES) return;
-  const oldest = [...cache.entries()].sort((a, b) => a[1].touched - b[1].touched)[0];
-  if (oldest) cache.delete(oldest[0]);
+  let total = 0;
+  for (const entry of cache.values()) total += entry.candles.length;
+  if (cache.size <= MAX_ENTRIES && total <= MAX_CANDLES) return;
+  // Least recently used first; a chart that streams touches its entry every minute.
+  const order = [...cache.entries()].sort((a, b) => a[1].touched - b[1].touched);
+  for (const [key, entry] of order) {
+    if (cache.size <= 1 || (cache.size <= MAX_ENTRIES && total <= MAX_CANDLES)) break;
+    cache.delete(key);
+    total -= entry.candles.length;
+  }
 }
 
 export function mergeCandles(...lists: readonly MinuteCandle[][]): MinuteCandle[] {
