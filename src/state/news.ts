@@ -120,7 +120,7 @@ export async function refreshNews(instrument: Instrument, settings: ProviderSett
       errors.push({
         source: sources[index].name,
         message: error instanceof Error ? error.message : String(error),
-        needsProxy: error instanceof MarketError && error.kind === 'config',
+        needsProxy: error instanceof MarketError && error.kind === 'config' && !settings.proxyTemplate.trim(),
       });
     }
   });

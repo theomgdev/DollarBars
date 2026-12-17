@@ -307,6 +307,7 @@ export default function App() {
           settings={providerSettings}
           onOpenMarket={openMarket}
           onAddMarket={() => setPanel('watch-add')}
+          onOpenSettings={() => setPanel('settings')}
         />
       </main>
       <Toasts />

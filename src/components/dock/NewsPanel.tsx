@@ -13,7 +13,7 @@ import { Icon } from '../Icon';
 interface NewsPanelProps {
   settings: ProviderSettings;
   timeZone: TimeZoneMode;
-  onOpenMarket?: (instrument: Instrument) => void;
+  onOpenSettings?: () => void;
 }
 
 const HORIZONS = [
@@ -65,7 +65,7 @@ function HeadlineRow({ item, timeZone, onShow }: { item: ScoredHeadline; timeZon
 }
 
 /** Headlines, the person's own events and bursts of trading, each with how the market answered. */
-export default function NewsPanel({ settings, timeZone }: NewsPanelProps) {
+export default function NewsPanel({ settings, timeZone, onOpenSettings }: NewsPanelProps) {
   const ws = useStore(workspace);
   const view = activePaneView(ws);
   const runtime = useStore(runtimes, (all) => all[view.id]);
@@ -125,6 +125,7 @@ export default function NewsPanel({ settings, timeZone }: NewsPanelProps) {
           showSources={showSources}
           onToggleSources={() => setShowSources((value) => !value)}
           onShow={show}
+          onOpenSettings={onOpenSettings}
         />
       )}
       {tab === 'events' && <EventsView instrument={instrument} marketKey={key} timeZone={timeZone} events={events} onShow={show} />}
@@ -147,9 +148,10 @@ interface HeadlinesViewProps {
   showSources: boolean;
   onToggleSources: () => void;
   onShow: (time: number) => void;
+  onOpenSettings?: () => void;
 }
 
-function HeadlinesView({ instrument, settings, timeZone, items, feed, showSources, onToggleSources, onShow }: HeadlinesViewProps) {
+function HeadlinesView({ instrument, settings, timeZone, items, feed, showSources, onToggleSources, onShow, onOpenSettings }: HeadlinesViewProps) {
   const prefs = useStore(newsPrefs);
   const loading = feed?.loading ?? false;
   const errors = feed?.errors ?? [];
@@ -175,7 +177,8 @@ function HeadlinesView({ instrument, settings, timeZone, items, feed, showSource
       {needProxy.length > 0 && (
         <div className="news-warn">
           <b>{needProxy.map((error) => error.source).join(', ')} {needProxy.length === 1 ? "doesn't" : "don't"} let browsers read {needProxy.length === 1 ? 'it' : 'them'} directly.</b>
-          <span>Add a CORS proxy in Settings, then refresh. Your events and bursts work without one.</span>
+          <span>A free CORS proxy fixes that: the repo has a two-minute Cloudflare worker for it. Your events and bursts work without one.</span>
+          {onOpenSettings && <button type="button" className="button ghost mini" onClick={onOpenSettings}>Open settings</button>}
         </div>
       )}
       {otherErrors.map((error) => (

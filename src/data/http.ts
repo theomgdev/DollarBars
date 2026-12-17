@@ -100,30 +100,50 @@ export async function fetchJson<T = unknown>(url: string, options: FetchOptions)
   throw lastError ?? new MarketError('server', `${label} failed.`);
 }
 
+/** Hosts that refused a direct read in this visit: later reads go straight to the proxy. */
+const noDirect = new Set<string>();
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 /** Plain-text fetch (RSS, Atom, HTML) with the same honest errors; tries direct first, then the proxy. */
 export async function fetchText(url: string, options: FetchOptions): Promise<string> {
   const { signal, label } = options;
-  const routes = options.proxied ? ['proxy'] : options.proxyTemplate ? ['direct', 'proxy'] : ['direct'];
+  const host = hostOf(url);
+  const proxy = options.proxyTemplate?.trim();
+  const needsProxyError = () => new MarketError('config', `${label} doesn't let web pages read it directly. A CORS proxy in Settings fixes that.`);
+  const routes: Array<'direct' | 'proxy'> = [];
+  if (!options.proxied && !noDirect.has(host)) routes.push('direct');
+  if (proxy) routes.push('proxy');
+  if (!routes.length) throw needsProxyError();
   let lastError: MarketError | undefined;
   for (const route of routes) {
     if (signal?.aborted) throw abortError();
-    const target = route === 'proxy' && options.proxyTemplate ? applyProxy(url, options.proxyTemplate) : url;
+    const target = route === 'proxy' && proxy ? applyProxy(url, proxy) : url;
     let response: Response;
     try {
       response = await fetch(target, { signal });
     } catch (error) {
       if (isAbort(error) || signal?.aborted) throw abortError();
-      lastError = new MarketError(
-        route === 'direct' && !options.proxyTemplate ? 'config' : 'unreachable',
-        route === 'direct' && !options.proxyTemplate
-          ? `${label} doesn't allow browsers to read it directly. Add a proxy in Settings to read it.`
-          : `Couldn't reach ${label}.`,
-        error instanceof Error ? error.message : String(error),
-      );
+      if (route === 'direct') {
+        noDirect.add(host);
+        lastError = proxy ? undefined : needsProxyError();
+      } else {
+        lastError = new MarketError('unreachable', `Couldn't reach ${label} through your proxy.`, error instanceof Error ? error.message : String(error));
+      }
       continue;
     }
     if (response.ok) return response.text();
-    lastError = new MarketError(response.status === 429 ? 'rate' : 'server', `${label} answered HTTP ${response.status}.`);
+    if (route === 'proxy' && response.status === 403) {
+      lastError = new MarketError('config', `Your proxy refused ${label}. If it is the DollarBars worker, redeploy it from proxy/cloudflare-worker.js, or add ${host} to its FEED_HOSTS.`);
+    } else {
+      lastError = new MarketError(response.status === 429 ? 'rate' : 'server', `${label} answered HTTP ${response.status}.`);
+    }
   }
   throw lastError ?? new MarketError('server', `${label} failed.`);
 }

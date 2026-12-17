@@ -1,8 +1,8 @@
 /**
  * DollarBars CORS proxy — a Cloudflare Worker.
  *
- * Yahoo's chart and search endpoints send no CORS headers, so a web page can't
- * read them directly, and some exchanges refuse browsers in some regions. This
+ * Yahoo's chart and search endpoints and most news feeds send no CORS headers, so a
+ * web page can't read them directly, and some exchanges refuse browsers in some regions. This
  * worker forwards GET requests to the public market-data endpoints DollarBars
  * uses (nothing else) and adds the CORS headers. Deploy it on a free Cloudflare
  * account:
@@ -24,7 +24,19 @@ const ALLOWED = {
   'api.bybit.com': [/^\/v5\/market\/(kline|tickers)$/],
   'www.okx.com': [/^\/api\/v5\/market\/(candles|history-candles|tickers)$/],
   'api.exchange.coinbase.com': [/^\/products(\/[A-Za-z0-9-]+\/candles)?$/],
+  // News feeds read by the News & flow panel.
+  'www.coindesk.com': [/^\/arc\/outboundfeeds\/rss\/?$/],
+  'cointelegraph.com': [/^\/rss\/?$/],
+  'decrypt.co': [/^\/feed\/?$/],
+  'feeds.finance.yahoo.com': [/^\/rss\/2\.0\/headline$/],
+  'api.gdeltproject.org': [/^\/api\/v2\/doc\/doc$/],
 };
+
+// Extra RSS hosts you add in the News panel: set FEED_HOSTS (Settings → Variables) to a
+// comma-separated list, e.g. "www.ft.com,feeds.bbci.co.uk". Any path on those hosts is allowed.
+function feedHosts(env) {
+  return String(env.FEED_HOSTS || '').split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
+}
 
 function cors(origin, env) {
   const allowed = env.ALLOWED_ORIGIN || '*';
@@ -53,13 +65,15 @@ export default {
       return new Response('Pass the Yahoo address as ?url=', { status: 400, headers });
     }
     const paths = ALLOWED[target.host];
-    if (target.protocol !== 'https:' || !paths || !paths.some((path) => path.test(target.pathname))) {
+    const extra = feedHosts(env).includes(target.host.toLowerCase());
+    if (target.protocol !== 'https:' || (!extra && (!paths || !paths.some((path) => path.test(target.pathname))))) {
       return new Response('Only public market-data endpoints used by DollarBars are proxied', { status: 403, headers });
     }
 
     const upstream = await fetch(target.toString(), {
-      headers: { 'User-Agent': 'Mozilla/5.0 (DollarBars proxy)', Accept: 'application/json' },
-      cf: { cacheTtl: 15, cacheEverything: true },
+      headers: { 'User-Agent': 'Mozilla/5.0 (DollarBars proxy)', Accept: 'application/json, application/rss+xml, application/atom+xml, text/xml;q=0.9, */*;q=0.5' },
+      // Headlines change slowly; prices don't.
+      cf: { cacheTtl: extra || /rss|feed|gdelt/.test(target.host + target.pathname) ? 120 : 15, cacheEverything: true },
     });
     const response = new Response(upstream.body, upstream);
     for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);

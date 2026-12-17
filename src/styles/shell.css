@@ -442,3 +442,4 @@ textarea.draw-text:focus { height: 64px; }
 .event-form input:not([type]) { font-family: var(--sans); }
 .event-form .ticket-go { padding: 7px; font-size: 0.86rem; }
 .news-add input { font-family: var(--sans); font-size: 0.8rem; }
+.news-warn .button { justify-self: start; margin-top: 4px; }

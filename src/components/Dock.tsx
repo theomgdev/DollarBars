@@ -35,6 +35,7 @@ interface DockProps {
   settings: ProviderSettings;
   onOpenMarket: (instrument: Instrument) => void;
   onAddMarket: () => void;
+  onOpenSettings: () => void;
 }
 
 function Details({ timeZone }: { timeZone: TimeZoneMode }) {
@@ -58,7 +59,7 @@ function Details({ timeZone }: { timeZone: TimeZoneMode }) {
   );
 }
 
-export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket }: DockProps) {
+export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket, onOpenSettings }: DockProps) {
   const choose = useCallback((next: DockTab) => {
     const ws = workspace.get();
     if (ws.dockOpen && ws.dockTab === next) workspace.patch({ dockOpen: false });
@@ -109,7 +110,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket 
               {current.id === 'watchlist' && <Watchlist settings={settings} onOpenMarket={onOpenMarket} onAddMarket={onAddMarket} />}
               {current.id === 'details' && <Details timeZone={timeZone} />}
               {current.id === 'trade' && <TradePanel />}
-              {current.id === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenMarket={onOpenMarket} />}
+              {current.id === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenSettings={onOpenSettings} />}
               {current.id === 'alerts' && <AlertsPanel />}
               {current.id === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
               {current.id === 'objects' && <ObjectsPanel />}

@@ -88,11 +88,11 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
         <section className="drawer-section">
           <h3>Stocks and indices</h3>
           <div className="setting stacked">
-            <label className="setting-label" htmlFor="proxy">CORS proxy for Yahoo Finance</label>
+            <label className="setting-label" htmlFor="proxy">CORS proxy for Yahoo Finance and news</label>
             <small>
               Yahoo doesn't answer web pages directly. Deploy <code>proxy/cloudflare-worker.js</code> from the repo (free Cloudflare
               account, two minutes), then paste its address with <code>{'{url}'}</code> where the target goes.
-              Other sources also fall back to it if your network blocks them.
+              News feeds and other sources also go through it when they don't let web pages read them directly.
             </small>
             <input id="proxy" value={proxy} onChange={(event) => { setProxy(event.target.value); setProxyTest({ status: 'idle' }); }} placeholder="https://dollarbars-proxy.you.workers.dev/?url={url}" spellCheck={false} autoComplete="off" />
             <div className="setting-actions">
