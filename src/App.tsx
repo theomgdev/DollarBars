@@ -367,7 +367,7 @@ export default function App() {
 
       <footer className="colophon">
         <span>Built from {provider.quoteVolume === 'native' ? 'exchange-reported turnover' : 'volume × price estimates'} of 1-minute candles. Runs entirely in your browser. Not investment advice.</span>
-        <span>{provider.label} public data · Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noreferrer">TradingView Lightweight Charts</a></span>
+        <span><a href="https://theomgdev.github.io/projects/dollarbars/" target="_blank" rel="noreferrer">Cahit Karahan · How it works ↗</a> · {provider.label} public data · Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noreferrer">TradingView Lightweight Charts</a></span>
       </footer>
 
       {panel === 'picker' && (

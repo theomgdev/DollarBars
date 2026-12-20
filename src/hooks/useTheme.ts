@@ -14,7 +14,7 @@ export function useResolvedTheme(choice: 'system' | 'ink' | 'paper'): ResolvedTh
   const theme: ResolvedTheme = choice === 'system' ? (systemLight ? 'paper' : 'ink') : choice;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ink' ? '#11100e' : '#efe9dc');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ink' ? '#11100e' : '#f8f7f2');
   }, [theme]);
   return theme;
 }
