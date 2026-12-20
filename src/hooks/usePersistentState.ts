@@ -15,7 +15,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'paper',
+  theme: 'system',
   timeZone: 'local',
   candleStyle: 'classic',
   showDuration: true,

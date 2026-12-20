@@ -1,12 +1,8 @@
 /*
  * DollarBars — "trading-floor ledger".
- * Warm charcoal ink or cream paper, one orange accent, hairline rules,
+ * Warm charcoal ink or cream paper, one mustard accent, hairline rules,
  * square corners. Numbers are always monospaced and tabular.
  */
-
-@font-face {font-family:'Mona Sans';src:url('/fonts/monasans-normal-latin.woff2');font-weight:200 900;font-display:swap}
-@font-face {font-family:'Mona Sans';src:url('/fonts/monasans-normal-latin-ext.woff2');font-weight:200 900;unicode-range:U+100-24F;font-display:swap}
-@font-face {font-family:'JetBrains Mono';src:url('/fonts/jetbrainsmono-latin.woff2');font-display:swap}
 
 :root,
 :root[data-theme='ink'] {
@@ -19,10 +15,10 @@
   --rule-strong: #403b33;
   --ink: #ece6d9;
   --ink-2: #b4ac9c;
-  --ink-3: #a6a090;
-  --accent: #ff905d;
+  --ink-3: #7e7769;
+  --accent: #e8b931;
   --accent-ink: #1a1608;
-  --accent-soft: rgba(255, 116, 61, 0.14);
+  --accent-soft: rgba(232, 185, 49, 0.14);
   --up: #5fbf8f;
   --down: #e5583f;
   --warn: #e8b931;
@@ -32,18 +28,18 @@
 
 :root[data-theme='paper'] {
   color-scheme: light;
-  --bg: #f8f7f2;
-  --surface: #f8f7f2;
-  --raised: #fffefa;
-  --sunk: #ecebe4;
-  --rule: #d6d5cc;
-  --rule-strong: #b9b9ae;
+  --bg: #efe9dc;
+  --surface: #f6f1e6;
+  --raised: #fbf8f1;
+  --sunk: #e6dfcf;
+  --rule: #d8cfbc;
+  --rule-strong: #bcb19a;
   --ink: #1f1d19;
   --ink-2: #4c473e;
-  --ink-3: #64635e;
-  --accent: #ad370b;
+  --ink-3: #7a7262;
+  --accent: #b8860b;
   --accent-ink: #fffaf0;
-  --accent-soft: rgba(208, 67, 10, 0.13);
+  --accent-soft: rgba(184, 134, 11, 0.13);
   --up: #1f8a5b;
   --down: #c8412b;
   --warn: #9a6b00;
@@ -52,8 +48,8 @@
 }
 
 :root {
-  --sans: 'Mona Sans', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
   --radius: 2px;
   font-family: var(--sans);
@@ -115,7 +111,7 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 .home { text-decoration: none; flex: none; }
 .wordmark { display: inline-flex; align-items: center; gap: 9px; }
 .logo-mark { fill: var(--ink); display: block; }
-.logo-mark .logo-accent { fill: #ff4a12; }
+.logo-mark .logo-accent { fill: var(--accent); }
 .logo-mark .logo-base { fill: var(--ink-3); }
 .wordmark-text {
   font-family: var(--serif);
