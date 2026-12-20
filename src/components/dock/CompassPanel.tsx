@@ -133,7 +133,7 @@ export default function CompassPanel({ settings, onOpenMarket }: CompassPanelPro
           <small>
             {own
               ? `of your money, the rest in cash. The rules range ${pct(Math.max(0, own.fraction - own.spread))} to ${pct(own.fraction + own.spread)}; the best fixed share of the last ${windowDays} days was ${pct(own.bestFixed)}.`
-              : 'Warming up: the compass needs about two days of candles.'}
+              : runtime.phase !== 'ready' ? 'Reading the chart’s history…' : 'Warming up: the compass needs a few dozen candles.'}
           </small>
         </div>
         {own && <Dial value={own.held} low={Math.max(0, own.fraction - own.spread)} high={own.fraction + own.spread} best={own.bestFixed} />}
@@ -178,7 +178,12 @@ export default function CompassPanel({ settings, onOpenMarket }: CompassPanelPro
         )}
         {!pool.length && <p className="alert-empty">Add markets to your watchlist to read a basket. The chart’s market is always in it.</p>}
         {reading && <Stack reading={reading} colors={names.map((_, m) => COLORS[m % COLORS.length])} />}
-        {latest && <p className="compass-lead">Leaning on: {leader} ({pct(latest.confidence)} of the weight){waiting.length ? ` · ${waiting.length} still loading` : ''}</p>}
+        {latest && (
+          <p className="compass-lead">
+            {latest.confidence >= 0.15 ? `Leaning on: ${leader} (${pct(latest.confidence)} of the weight)` : 'No single recipe stands out yet, so the weights are a broad average.'}
+            {waiting.length ? ` · ${waiting.length} still loading` : ''}
+          </p>
+        )}
       </section>
 
       <p className="news-note">
