@@ -54,6 +54,13 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           main thread. A script can use another one as a building block, read several markets at once, and be tested on
           history before it trades on paper.
         </p>
+        <h3>Growth Compass</h3>
+        <p>
+          <b>Growth Compass</b> reads how much of your money to hold in a market for the fastest long-run growth after
+          costs. It is an indicator (<kbd>I</kbd>, under Allocation) and a panel (<kbd>G</kbd>) that also weighs the
+          chart’s market against your watchlist. It learns from the history the chart has loaded, so 90 days reads best.
+          A research tool, not financial advice.
+        </p>
         <h3>News and flow</h3>
         <p>
           <b>News &amp; flow</b> measures what happened after each headline or event you note: the move, and how much faster
@@ -84,6 +91,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <dt><kbd>C</kbd></dt><dd>Compare with another market</dd>
           <dt><kbd>R</kbd></dt><dd>Replay; then <kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step</dd>
           <dt><kbd>W</kbd> <kbd>T</kbd> <kbd>N</kbd> <kbd>A</kbd> <kbd>S</kbd></dt><dd>Watchlist, paper trade, news, alerts, screener</dd>
+          <dt><kbd>G</kbd></dt><dd>Growth Compass: how much to hold</dd>
           <dt><kbd>Alt</kbd> + letter</dt><dd>Drawing tools (<kbd>Alt</kbd> <kbd>T</kbd> trend line)</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close any panel</dd>
         </dl>

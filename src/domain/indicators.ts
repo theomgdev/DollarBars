@@ -1,4 +1,5 @@
 import type { DollarBar } from './types';
+import { GrowthEngine } from './allocation';
 
 /**
  * Technical indicators, computed bar by bar on the dollar candles.
@@ -10,8 +11,8 @@ import type { DollarBar } from './types';
  */
 export type Values = number[];
 
-export type IndicatorGroup = 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
-export const INDICATOR_GROUPS: IndicatorGroup[] = ['Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
+export type IndicatorGroup = 'Allocation' | 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
+export const INDICATOR_GROUPS: IndicatorGroup[] = ['Allocation', 'Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
 
 export interface ParamDef {
   key: string;
@@ -31,7 +32,8 @@ export interface OutputDef {
   width?: 1 | 2 | 3;
 }
 
-export type ValueFormat = 'price' | 'fixed' | 'compact' | 'percent';
+/** share: a part of the whole, 0–100, shown as "45%" without a sign. */
+export type ValueFormat = 'price' | 'fixed' | 'compact' | 'percent' | 'share';
 
 export interface IndicatorDef {
   id: string;
@@ -196,6 +198,46 @@ const line = (key: string, label: string, color: string, width: 1 | 2 | 3 = 2): 
 const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume barely changes from candle to candle and this mostly follows price.';
 
 export const INDICATORS: IndicatorDef[] = [
+  {
+    id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share',
+    blurb: 'How much of your money to hold in this market for the fastest long-run growth, net of trading costs. The band shows how much the sizing rules disagree; the dots, the fixed share that would have grown most over the memory.',
+    note: 'Built for dollar candles: every candle holds the same money, so the rules are scored on like-for-like steps. Read the 90-day history for a settled reading. A research tool, not financial advice.',
+    params: [
+      p('max', 'Most to hold %', 100, 10, 100, 5),
+      p('memory', 'Memory (days)', 90, 7, 365),
+      p('cost', 'Cost per trade (bp)', 10, 0, 100),
+      p('band', 'No-trade band %', 5, 0, 25),
+    ],
+    outputs: [
+      line('allocation', 'Hold', TEAL, 2),
+      line('upper', 'Band high', SLATE, 1),
+      line('lower', 'Band low', SLATE, 1),
+      { key: 'best', label: 'Best fixed', style: 'dots', color: MUSTARD },
+    ],
+    levels: [0, 50, 100], range: [0, 100],
+    compute: (bars, { max, memory, cost, band }) => {
+      const n = bars.length;
+      const allocation = nan(n);
+      const upper = nan(n);
+      const lower = nan(n);
+      const best = nan(n);
+      if (n < 2) return { allocation, upper, lower, best };
+      // Candles per day sets the horizons' scale (it says nothing about direction).
+      const span = bars[n - 1].endTime - bars[0].startTime;
+      const perDay = span > 0 ? (n * 86_400_000) / span : 24;
+      const engine = new GrowthEngine({ barsPerDay: perDay, maxFraction: max / 100, memoryDays: memory, cost: cost / 10_000, band: band / 100, families: ['fixed'] });
+      for (let i = 0; i < n; i += 1) {
+        const bar = bars[i];
+        const point = engine.push({ time: bar.endTime, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+        if (!point) continue;
+        allocation[i] = point.held * 100;
+        upper[i] = Math.min(max, (point.fraction + point.spread) * 100);
+        lower[i] = Math.max(0, (point.fraction - point.spread) * 100);
+        best[i] = point.bestFixed * 100;
+      }
+      return { allocation, upper, lower, best };
+    },
+  },
   {
     id: 'sma', name: 'Simple moving average', short: 'SMA', group: 'Moving averages', placement: 'price', format: 'price',
     blurb: 'Plain average of the last N closes.',

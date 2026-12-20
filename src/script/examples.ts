@@ -213,6 +213,48 @@ strategy({
 `,
   },
   {
+    id: 'ex:compass',
+    name: 'Ride the compass',
+    kind: 'strategy',
+    blurb: 'Holds the share of equity Growth Compass reads after each candle: the built-in allocation, as a strategy you can test or run as a bot.',
+    source: `// Growth Compass is a built-in indicator, so any script can call it with use().
+// .allocation is the share to hold (0–100) after its no-trade band, .best the fixed share
+// that grew most over its memory, .upper and .lower how much its sizing rules disagree.
+strategy({
+  name: 'Ride the compass',
+  inputs: { memory: 90, cost: 10 },
+  onBar({ use, inputs }) {
+    const compass = use('Growth Compass', { memory: inputs.memory, cost: inputs.cost });
+    if (Number.isFinite(compass.allocation)) return compass.allocation / 100;
+  },
+});
+`,
+  },
+  {
+    id: 'ex:compass-basket',
+    name: 'Compass basket',
+    kind: 'strategy',
+    blurb: 'Several markets: each gets an equal slot, filled to the share its own Growth Compass reads; the rest stays in cash.',
+    source: `// Each market makes its own dollar candles and reads its own Growth Compass in onTicker.
+// onPortfolio gives every market an equal slot and fills it to that market's reading.
+// In the 2023–2026 test it had the smallest drawdown of the baskets tried.
+// For the full mixing engine, open the Growth Compass panel (G).
+strategy({
+  name: 'Compass basket',
+  universe: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
+  onTicker({ use }) {
+    return use('Growth Compass').allocation / 100;
+  },
+  onPortfolio({ raw }) {
+    const markets = Object.keys(raw);
+    const weights = {};
+    for (const symbol of markets) weights[symbol] = raw[symbol] / 4;
+    return weights;
+  },
+});
+`,
+  },
+  {
     id: 'ex:rotation',
     name: 'Momentum rotation',
     kind: 'strategy',

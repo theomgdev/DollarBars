@@ -6,6 +6,7 @@ const PATHS: Record<string, string> = {
   news: 'M3 3h8v10H4a1 1 0 0 1-1-1zM11 6h2v6a1 1 0 0 1-2 0M5 6h4M5 9h4',
   alerts: 'M8 2.5a3.5 3.5 0 0 0-3.5 3.5v3L3 11h10l-1.5-2V6A3.5 3.5 0 0 0 8 2.5zM6.5 13a1.5 1.5 0 0 0 3 0',
   screener: 'M2.5 3h11l-4 5v4l-3 1.5V8z',
+  compass: 'M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM10.6 5.4L9 9 5.4 10.6 7 7z',
   objects: 'M3 13L13 3M3 3h4M9 13h4',
   close: 'M4 4l8 8M12 4l-8 8',
   plus: 'M8 3v10M3 8h10',

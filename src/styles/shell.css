@@ -618,3 +618,36 @@ textarea.draw-text:focus { height: 64px; }
 .crash-text { margin: 0; font-size: 0.86rem; line-height: 1.45; }
 .crash-detail { font-family: var(--mono, 'IBM Plex Mono', monospace); font-size: 0.76rem; color: var(--down); overflow-wrap: anywhere; }
 .crash-actions { display: flex; gap: 8px; margin-top: 4px; }
+
+/* ── Growth Compass panel ── */
+.compass { gap: 12px; }
+.compass-hero { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.compass-kicker { display: block; font: 600 0.62rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+.compass-big { display: block; font: 400 2.6rem/1 var(--serif); color: var(--ink); margin: 4px 0 4px; }
+.compass-hero small { display: block; font-size: 0.74rem; line-height: 1.4; }
+.compass-dial { width: 150px; height: auto; overflow: visible; }
+.compass-dial .dial-track { fill: none; stroke: var(--rule-strong); stroke-width: 7; }
+.compass-dial .dial-band { fill: none; stroke: var(--accent-soft); stroke: color-mix(in srgb, var(--up) 35%, transparent); stroke-width: 7; }
+.compass-dial .dial-tick { stroke: var(--ink-3); stroke-width: 1; }
+.compass-dial .dial-needle { stroke: var(--up); stroke-width: 2.4; stroke-linecap: round; }
+.compass-dial .dial-hub { fill: var(--ink); }
+.compass-dial .dial-best { fill: var(--accent); stroke: var(--surface); stroke-width: 1; }
+.compass-dial .dial-label { font: 0.55rem var(--mono); fill: var(--ink-3); }
+.compass-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.compass-row-head span { font: 600 0.62rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+.compass-row-head b { font: 500 0.8rem var(--mono); }
+.compass-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+.compass-list li { display: grid; grid-template-columns: 8px minmax(64px, 0.9fr) 1fr 38px 52px 20px; align-items: center; gap: 8px; min-height: 30px; }
+.compass-list .swatch { width: 8px; height: 8px; border-radius: 1px; }
+.compass-name { display: grid; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
+.compass-name b { font: 600 0.84rem var(--mono); }
+.compass-name small { font: 0.66rem var(--mono); }
+.compass-name:hover b { color: var(--accent); }
+.compass-bar { height: 6px; background: var(--sunk); border-radius: 1px; overflow: hidden; }
+.compass-bar i { display: block; height: 100%; transition: width 0.4s ease; }
+.compass-weight { font: 500 0.82rem var(--mono); text-align: right; }
+.compass-move { font: 0.72rem var(--mono); text-align: right; }
+.compass-list .icon-button.mini { width: 20px; height: 20px; font-size: 0.9rem; color: var(--ink-3); }
+.compass-stack { display: block; width: 100%; height: 64px; margin-top: 6px; background: var(--sunk); border-radius: var(--radius); }
+.compass-stack .stack-mid { stroke: var(--rule-strong); stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.compass-lead { margin: 6px 0 0; font: 0.72rem var(--mono); color: var(--ink-2); }

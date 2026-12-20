@@ -110,7 +110,8 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 | Area | What it does | Where |
 |---|---|---|
 | Charts | 1, 2, 3 or 4 charts side by side, each with its own market, history and candle size. Optional linked crosshairs and "same market everywhere" | Layout menu, top right |
-| Indicators | 23 built-in studies (SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
+| Growth Compass | How much of your money to hold for the fastest long-run growth after costs, on one market (indicator) or a basket of the chart's market and your watchlist (panel). Tested out of sample on six years of Binance data | `I` → Allocation, `G` |
+| Indicators | 24 built-in studies (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
 | Drawings | Trend line, ray, horizontal and vertical lines, box, Fibonacci, measure (move, time and money traded), anchored VWAP, notes. Drag, restyle, lock, hide; kept per market | Left rail, `Alt` + letter |
 | Paper trading | Pretend money at live prices: market, limit and stop orders, take profit and stop loss, fees, slippage and leverage you set. Orders sit on the chart and can be dragged. A journal keeps why you took each trade | `T` |
 | Scripts | Your own JavaScript indicators and strategies, run off the main thread. Scripts call each other as building blocks, trade one market or many, are tested on history with a full report, and can run live on paper as bots | `E` |
@@ -124,6 +125,39 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 | Backup | Saves every script, drawing, alert, watchlist, paper account and layout to one file, and restores it in any browser | Settings |
 | Install as an app | The site can be installed from the browser's menu and opens in its own window. Its own files are cached so it opens without a network; market data is never cached by the worker | Browser menu → Install |
 | Script links | Puts a script inside a link (compressed, after the `#`, so no server ever sees it). The person who opens it reads the code before adding it | Script editor → Copy link |
+
+### Growth Compass
+
+The platform's own study, built for dollar candles. It answers one question: **how much of your money should be in
+this market for the fastest long-run growth, after trading costs?**
+
+- **How it decides.** It holds a field of fixed shares (0%, 10%, … 100% of your equity) side by side on the same
+  candles, each paying the same costs, and shows their average weighted by how much each grew: Cover's universal
+  portfolio. It needs no forecast of the price, and in hindsight it can only trail the best fixed share by a small,
+  known amount. A no-trade band keeps it from trading on noise.
+- **On the chart** (`I` → Allocation): the share to hold as a 0–100% line, a band showing how much the sizing rules
+  disagree, and dots for the fixed share that would have grown most over its memory.
+- **For a basket** (`G`): the chart's market plus up to seven from your watchlist, read on the chart's dollar clock.
+  It mixes cash, the equal and calm baskets and each market alone, and shows the weights, each market's own reading
+  and how the weights moved.
+- **In scripts:** `use('Growth Compass').allocation` (0–100). The editor ships *Ride the compass* and *Compass basket*.
+
+What the tests found (Binance, 21 markets including LUNA, FTT and MATIC; tuned on 2020–22, tested once on 2023 to
+Nov 2026, 0.1% cost per trade):
+
+| Test 2023–26, one market | Log growth per year | Median worst drawdown | Beats buy & hold |
+|---|---|---|---|
+| Buy & hold | −0.083 | 81% | – |
+| Plug-in Kelly (μ/σ²) | −0.183 | 74% | 6 of 21 |
+| Trend on/off | −0.385 | 87% | 4 of 21 |
+| Volatility target | −0.029 | 72% | 9 of 21 |
+| **Growth Compass** | **+0.045** | **52%** | **15 of 21** |
+| Plain 50%, rebalanced | +0.065 | 49% | 15 of 21 |
+
+It stepped out of LUNA's and FTT's collapses that buy-and-hold rode to the floor, and trails a market that only goes up
+(BTC 2023–26). A plain, rebalanced 50% did slightly better in 2023–26; the compass was far ahead of it in 2020–22. The
+full study, the methods that lost, the overfitting checks and the sources are in
+[research/allocation/README.md](research/allocation/README.md). It is a research tool, not financial advice.
 
 ### Scripts in one minute
 
@@ -182,6 +216,7 @@ reference.
 | `I` / `E` | Indicators / script editor |
 | `C` / `R` | Compare / replay |
 | `W` `T` `N` `A` `S` | Watchlist, paper trade, news, alerts, screener |
+| `G` | Growth Compass: how much to hold |
 | `Alt` + letter | Drawing tools (`Alt` `T` trend line, `Alt` `F` Fibonacci, ...) |
 | `?` / `Esc` | Help / close |
 
@@ -215,7 +250,7 @@ npm run lint
 
 ```
 src/
-  domain/      dollar-bar algorithm, indicators, drawings, flow, news impact, compare
+  domain/      dollar-bar algorithm, indicators, Growth Compass, drawings, flow, news impact, compare
   data/        HTTP with proxy fallback, history cache and paging, providers, news feeds
   script/      script engine, TA library, backtester, Web Worker runtime, examples
   trade/       paper trading engine and journal
@@ -225,6 +260,7 @@ src/
   styles/      the ink and paper themes
   App.tsx      the workspace
 proxy/         Cloudflare Worker for Yahoo Finance, exchanges and news feeds
+research/      the Growth Compass study: data builder, backtest harness and results
 ```
 
 ## Deployment

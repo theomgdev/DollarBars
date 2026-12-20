@@ -88,7 +88,8 @@ uzaklaşırsınız.
 | Bölüm | Ne yapar | Nerede |
 |---|---|---|
 | Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa" | Sağ üstte düzen menüsü |
-| İndikatörler | 23 yerleşik çalışma (SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
+| Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği: tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). Altı yıllık Binance verisinde örneklem dışında sınandı | `I` → Allocation, `G` |
+| İndikatörler | 24 yerleşik çalışma (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
 | Çizimler | Trend çizgisi, ışın, yatay ve dikey çizgi, kutu, Fibonacci, ölçüm (hareket, süre, dönen para), sabitlenmiş VWAP, not. Sürükleme, stil, kilit, gizleme; piyasa başına saklanır | Sol ray, `Alt` + harf |
 | Kâğıt üstünde işlem | Canlı fiyatlarla sanal para: piyasa, limit ve stop emirleri, kâr al ve zarar durdur, ayarlanabilir komisyon, kayma ve kaldıraç. Emirler grafikte durur ve sürüklenebilir. Günlük, her işlemin nedenini saklar | `T` |
 | Scriptler | Kendi JavaScript indikatör ve stratejileriniz, ana iş parçacığı dışında çalışır. Scriptler birbirini yapı taşı olarak çağırır, tek ya da çok piyasada işlem yapar, geçmişte tam raporla test edilir ve bot olarak kâğıt üstünde canlı çalışabilir | `E` |
@@ -102,6 +103,40 @@ uzaklaşırsınız.
 | Yedek | Tüm scriptleri, çizimleri, alarmları, izleme listelerini, kâğıt hesabı ve düzeni tek dosyaya kaydeder, istediğiniz tarayıcıda geri yükler | Settings |
 | Uygulama olarak kur | Site tarayıcı menüsünden kurulup kendi penceresinde açılır. Kendi dosyaları önbelleğe alınır, ağ yokken de açılır; piyasa verisi asla önbelleğe alınmaz | Tarayıcı menüsü → Yükle |
 | Script bağlantısı | Bir scripti bağlantının içine koyar (sıkıştırılmış, `#` işaretinden sonra; hiçbir sunucu görmez). Bağlantıyı açan kişi eklemeden önce kodu okur | Script editörü → Copy link |
+
+### Growth Compass
+
+Platformun kendi göstergesi, para mumları için yapıldı. Tek bir soruyu yanıtlar: **uzun vadede, işlem maliyetleri
+düşüldükten sonra en hızlı büyüme için paranızın ne kadarı bu piyasada olmalı?**
+
+- **Nasıl karar verir.** Sabit payları (sermayenin %0'ı, %10'u … %100'ü) aynı mumlarda yan yana tutar, her biri aynı
+  maliyeti öder; gösterdiği pay, bunların ne kadar büyüdüklerine göre ağırlıklandırılmış ortalamasıdır: Cover'ın
+  evrensel portföyü. Fiyat tahmini gerekmez ve geriye dönüp bakıldığında en iyi sabit paydan yalnızca küçük ve bilinen
+  bir farkla geride kalabilir. İşlem yapmama bandı, gürültüye göre alım satımı engeller.
+- **Grafikte** (`I` → Allocation): tutulacak pay 0–100% çizgisi, boyutlandırma kurallarının ne kadar ayrıştığını
+  gösteren bant ve hafıza süresince en çok büyüyecek sabit payı gösteren noktalar.
+- **Sepet için** (`G`): grafiğin piyasası ve izleme listenizden en fazla yedi piyasa, grafiğin para saatinde okunur.
+  Nakit, eşit ve sakin sepetler ile her piyasanın tek başına hâlini karıştırır; ağırlıkları, her piyasanın kendi
+  okumasını ve ağırlıkların zaman içinde nasıl değiştiğini gösterir.
+- **Scriptlerde:** `use('Growth Compass').allocation` (0–100). Editörde *Ride the compass* ve *Compass basket* örnekleri var.
+
+Testlerin sonucu (Binance, LUNA, FTT ve MATIC dahil 21 piyasa; ayarlar 2020–22'de seçildi, 2023'ten Kasım 2026'ya kadar
+bir kez sınandı, işlem başına %0,1 maliyet):
+
+| 2023–26 testi, tek piyasa | Yıllık log büyüme | En kötü düşüşün medyanı | Al ve tut'u geçtiği |
+|---|---|---|---|
+| Al ve tut | −0,083 | %81 | – |
+| Doğrudan Kelly (μ/σ²) | −0,183 | %74 | 21'de 6 |
+| Trend aç/kapa | −0,385 | %87 | 21'de 4 |
+| Volatilite hedefi | −0,029 | %72 | 21'de 9 |
+| **Growth Compass** | **+0,045** | **%52** | **21'de 15** |
+| Sabit %50, dengelenerek | +0,065 | %49 | 21'de 15 |
+
+LUNA ve FTT çöküşlerinden, al ve tut'un dibe kadar taşındığı yerde çekildi; yalnızca yükselen bir piyasanın (2023–26
+BTC) gerisinde kalır. 2023–26'da düz, dengelenen bir %50 biraz daha iyi sonuç verdi; 2020–22'de ise pusula onun çok
+önündeydi. Çalışmanın tamamı, kaybeden yöntemler, aşırı uyum kontrolleri ve kaynaklar
+[research/allocation/README_TR.md](research/allocation/README_TR.md) dosyasında. Bu bir araştırma aracıdır, yatırım
+tavsiyesi değildir.
 
 ### Bir dakikada scriptler
 
@@ -159,6 +194,7 @@ Buy the panic, Breakout with flow, Ensemble, Momentum rotation) ve tam bir başv
 | `I` / `E` | İndikatörler / script editörü |
 | `C` / `R` | Karşılaştır / replay |
 | `W` `T` `N` `A` `S` | İzleme listesi, kâğıt işlem, haberler, alarmlar, tarayıcı |
+| `G` | Growth Compass: ne kadar tutmalı |
 | `Alt` + harf | Çizim araçları (`Alt` `T` trend çizgisi, `Alt` `F` Fibonacci, ...) |
 | `?` / `Esc` | Yardım / kapat |
 

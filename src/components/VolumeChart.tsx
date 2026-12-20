@@ -109,6 +109,7 @@ function median(values: number[]): number {
 function priceFormatFor(format: ComputedIndicator['def']['format'], decimals: number): PriceFormat {
   if (format === 'compact') return { type: 'custom', minMove: 1, formatter: (value: number) => compactFormat.format(value) };
   if (format === 'percent') return { type: 'custom', minMove: 0.01, formatter: (value: number) => formatPercent(value) };
+  if (format === 'share') return { type: 'custom', minMove: 1, formatter: (value: number) => `${Math.round(value)}%` };
   // Custom formatters keep thousands separators (92,000.00) on every pane's own axis.
   const places = format === 'fixed' ? 2 : decimals;
   return { type: 'custom', minMove: 10 ** -places, formatter: (value: number) => formatPrice(value, places) };

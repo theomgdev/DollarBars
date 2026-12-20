@@ -33,7 +33,7 @@ export interface PaneView {
   compare?: Instrument[];
 }
 
-export type DockTab = 'watchlist' | 'trade' | 'details' | 'news' | 'alerts' | 'screener' | 'objects';
+export type DockTab = 'watchlist' | 'compass' | 'trade' | 'details' | 'news' | 'alerts' | 'screener' | 'objects';
 export type DrawerTab = 'editor' | 'tester' | 'orders' | 'journal';
 
 export interface Workspace {

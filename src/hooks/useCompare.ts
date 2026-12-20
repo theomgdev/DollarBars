@@ -23,7 +23,7 @@ interface Loaded {
  * Other markets' minutes over the same window, kept fresh once a minute. History is cached,
  * so a refresh only fetches the minutes that closed since.
  */
-function useCompareCandles(list: Instrument[], windowDays: number, settings: ProviderSettings) {
+export function useCompareCandles(list: Instrument[], windowDays: number, settings: ProviderSettings) {
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const signature = list.map(keyOf).join(',');
   useEffect(() => {

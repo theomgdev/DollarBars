@@ -13,10 +13,12 @@ const TradePanel = lazy(() => import('./dock/TradePanel'));
 const NewsPanel = lazy(() => import('./dock/NewsPanel'));
 const AlertsPanel = lazy(() => import('./dock/AlertsPanel'));
 const ScreenerPanel = lazy(() => import('./dock/ScreenerPanel'));
+const CompassPanel = lazy(() => import('./dock/CompassPanel'));
 const ObjectsPanel = lazy(() => import('./dock/ObjectsPanel'));
 
 const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: string }> = [
   { id: 'watchlist', label: 'Watchlist', icon: 'watchlist', key: 'W' },
+  { id: 'compass', label: 'Growth Compass', icon: 'compass', key: 'G' },
   { id: 'trade', label: 'Paper trade', icon: 'trade', key: 'T' },
   { id: 'details', label: 'Candle details', icon: 'details' },
   { id: 'news', label: 'News & flow', icon: 'news', key: 'N' },
@@ -26,7 +28,7 @@ const DOCK_TABS: Array<{ id: DockTab; label: string; icon: IconName; key?: strin
 ];
 
 /** Tabs whose panels are finished; the rest stay off the rail until they are. */
-const READY = new Set<DockTab>(['watchlist', 'trade', 'details', 'news', 'alerts', 'screener', 'objects']);
+const READY = new Set<DockTab>(['watchlist', 'compass', 'trade', 'details', 'news', 'alerts', 'screener', 'objects']);
 const VISIBLE_TABS = DOCK_TABS.filter((item) => READY.has(item.id));
 
 interface DockProps {
@@ -123,6 +125,7 @@ export function Dock({ open, tab, timeZone, settings, onOpenMarket, onAddMarket,
               {current.id === 'trade' && <TradePanel />}
               {current.id === 'news' && <NewsPanel settings={settings} timeZone={timeZone} onOpenSettings={onOpenSettings} />}
               {current.id === 'alerts' && <AlertsPanel />}
+              {current.id === 'compass' && <CompassPanel settings={settings} onOpenMarket={onOpenMarket} />}
               {current.id === 'screener' && <ScreenerPanel settings={settings} onOpenMarket={onOpenMarket} />}
               {current.id === 'objects' && <ObjectsPanel />}
             </Suspense>

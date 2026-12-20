@@ -182,6 +182,7 @@ export default function App() {
     { id: 'dock-news', group: 'Panels', label: 'News & flow', hint: 'N', run: () => openDock('news') },
     { id: 'dock-alerts', group: 'Panels', label: 'Alerts', hint: 'A', run: () => openDock('alerts') },
     { id: 'dock-screener', group: 'Panels', label: 'Flow screener', hint: 'S', run: () => openDock('screener') },
+    { id: 'dock-compass', group: 'Panels', label: 'Growth Compass: how much to hold', hint: 'G', run: () => openDock('compass') },
     { id: 'dock-objects', group: 'Panels', label: 'Drawings & studies', run: () => openDock('objects') },
     { id: 'drawer-editor', group: 'Panels', label: 'Script editor', hint: 'E', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'editor' }) },
     { id: 'drawer-tester', group: 'Panels', label: 'Strategy report', run: () => workspace.patch({ drawerOpen: true, drawerTab: 'tester' }) },
