@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sym: [BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, ADAUSDT, SOLUSDT, DOGEUSDT, DOTUSDT, LTCUSDT, LINKUSDT, TRXUSDT, AVAXUSDT, BCHUSDT, ETCUSDT, XLMUSDT, FILUSDT, UNIUSDT, ATOMUSDT, LUNAUSDT, FTTUSDT, MATICUSDT]
+        sym: [NEARUSDT, AAVEUSDT, ALGOUSDT, VETUSDT, SANDUSDT, MANAUSDT, AXSUSDT, CRVUSDT, EOSUSDT, THETAUSDT, ICPUSDT, HBARUSDT, INJUSDT, NEOUSDT, ZECUSDT, DASHUSDT, COMPUSDT, SUSHIUSDT, CHZUSDT, ENJUSDT, GALAUSDT, EGLDUSDT]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,13 +39,13 @@ jobs:
         with:
           path: bars
           merge-multiple: true
-      - name: Commit to research/allocation-data-v2-out
+      - name: Commit to research/allocation-data-v3-out
         run: |
           cd bars
           git init -q
-          git checkout -q --orphan research/allocation-data-v2-out
+          git checkout -q --orphan research/allocation-data-v3-out
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -qm "Dollar bars and 30m time bars for the allocation study"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:research/allocation-data-v2-out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:research/allocation-data-v3-out
