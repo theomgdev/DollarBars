@@ -33,6 +33,7 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
   private requestUpdate?: () => void;
   private image?: HTMLCanvasElement;
   private shade?: HeatShade;
+  private color: [number, number, number] = [150, 145, 135];
   private readonly view: IPrimitivePaneView;
 
   constructor() {
@@ -58,6 +59,7 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
     if (!context) return;
     const pixels = context.createImageData(grid.columns, grid.rows);
     const [r, g, b] = rgb(color);
+    this.color = [r, g, b];
     const top = 255 * Math.min(1, Math.max(0, shade.strength)) * 0.7;
     const scale = grid.scale || 1;
     // The reference each column is drawn against follows its densest price, but lets go of a high
@@ -103,6 +105,30 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
     return [this.view];
   }
 
+  /**
+   * The money at each price for one candle, as bars growing in from the right edge: the map's
+   * column read as a profile. Behind the candles, so it never hides price.
+   */
+  private drawProfile(context: CanvasRenderingContext2D, grid: HeatShade['grid'], column: number, yTop: number, yBottom: number, width: number): void {
+    const base = column * grid.rows;
+    let peak = 0;
+    for (let row = 0; row < grid.rows; row += 1) peak = Math.max(peak, grid.cells[base + row]);
+    if (!peak) return;
+    const longest = Math.min(96, Math.max(36, width * 0.12));
+    const rowHeight = (yBottom - yTop) / grid.rows;
+    const [r, g, b] = this.color;
+    const strength = Math.min(1, Math.max(0.1, this.shade?.strength ?? 0.6));
+    for (let row = 0; row < grid.rows; row += 1) {
+      const value = grid.cells[base + row] / peak;
+      if (value < 0.04) continue;
+      const y = yBottom - (row + 1) * rowHeight;
+      // Denser rows are longer and a little stronger, so the walls stand out at a glance.
+      context.fillStyle = `rgba(${r}, ${g}, ${b}, ${(0.18 + 0.32 * value) * strength})`;
+      const length = longest * value;
+      context.fillRect(width - length, y, length, Math.max(1, rowHeight - 0.5));
+    }
+  }
+
   private draw(target: CanvasRenderingTarget2D): void {
     const image = this.image;
     const grid = this.shade?.grid;
@@ -135,6 +161,8 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
         context.globalAlpha = 0.75;
         context.drawImage(image, grid.columns - 1, 0, 1, grid.rows, end, yTop, mediaSize.width - end, height);
       }
+      context.globalAlpha = 1;
+      if (this.shade?.profile) this.drawProfile(context, grid, to, yTop, yBottom, mediaSize.width);
       context.restore();
     });
   }

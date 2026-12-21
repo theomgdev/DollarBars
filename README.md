@@ -179,7 +179,10 @@ Thirteen fading rules were compared on 21 markets; the default was then checked 
 | Half-life 7 days (first version) | +3.1 points | +1.8 points (15 of 22 markets) |
 | **Patience 3 days, 20% used on return (default)** | **+5.9 points** | **+3.5 points (19 of 22)** |
 
-The gap is largest for bands far from the price (about 6 points) and now also shows near it. It is a map of where money
+The gap is largest for bands far from the price (about 6 points) and now also shows near it. The clearer effect is on
+speed: allowing for how fast the market was moving, price took about 2 to 3 times longer to get through a dark band than a
+light gap at the same distance, in all 43 markets (written down beforehand and confirmed on the fresh 22). Bars along the
+right edge show the money price by price for the last candle on screen; they can be turned off in the settings. It is a map of where money
 met, not a buy or sell signal. An idea to split bands by whether buyers or sellers won there looked promising on the
 first 21 markets and did not hold on the fresh 22, so it is not in the app. Weighting candles by how fast they filled,
 fading on a "money clock" instead of the wall clock, and telling bands apart by aggressive buyers or sellers were tried

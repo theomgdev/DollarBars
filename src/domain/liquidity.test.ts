@@ -85,6 +85,7 @@ describe('liquidity map', () => {
     const [computed] = computeIndicators(bars, [item]);
     expect(computed.heat?.grid.columns).toBe(200);
     expect(computed.heat?.strength).toBeCloseTo(0.6);
+    expect(computed.heat?.profile).toBe(true);
     expect(computed.series.densest).toHaveLength(200);
   });
 });

@@ -157,7 +157,10 @@ döndü mü? 21 piyasada on üç solma kuralı karşılaştırıldı; varsayıla
 | Yarı ömür 7 gün (ilk sürüm) | +3,1 puan | +1,8 puan (22'de 15 piyasa) |
 | **Patience 3 gün, geri dönüşte %20 erime (varsayılan)** | **+5,9 puan** | **+3,5 puan (22'de 19)** |
 
-Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan) ve artık fiyata yakın da görülüyor. Paranın nerede buluştuğunu
+Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan) ve artık fiyata yakın da görülüyor. Daha net etki hızda:
+piyasanın o anki hızı hesaba katılınca fiyat, aynı uzaklıktaki koyu bir bandı açık bir boşluğa göre yaklaşık 2–3 kat daha
+uzun sürede geçti; 43 piyasanın hepsinde (önceden yazıldı, yeni 22'de doğrulandı). Sağ kenardaki çubuklar ekrandaki son
+mum için parayı fiyat fiyat gösterir; ayarlardan kapatılabilir. Paranın nerede buluştuğunu
 gösteren bir haritadır, al ya da sat sinyali değildir. Bantları alıcının mı satıcının mı kazandığına göre ayırma fikri
 ilk 21 piyasada umut verdi, yeni 22'de tutmadı; bu yüzden uygulamada yok. Ardından mumları dolma hızına göre
 ağırlıklandırmak, duvar saati yerine "para saati"yle soldurmak ve bantları agresif alıcı ya da satıcıya göre ayırmak

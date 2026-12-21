@@ -72,7 +72,7 @@ export function add(table: Table, key: string, v: number) {
   t.n += 1;
 }
 
-export interface Touch { t: number; row: number; level: number; up: boolean; band: (typeof BANDS)[number]; period: 'train' | 'test'; dense: boolean; outcome: number }
+export interface Touch { t: number; row: number; level: number; up: boolean; band: (typeof BANDS)[number]; period: 'train' | 'test'; dense: boolean; outcome: number; /** Hours from the touch until price had moved X away from the row, either way. */ hours: number }
 
 /** Every dense/light touch in one window for a grid built from it. */
 export function touches(win: Bar[], grid: LiquidityGrid, visit: (touch: Touch) => void) {
@@ -105,17 +105,19 @@ export function touches(win: Bar[], grid: LiquidityGrid, visit: (touch: Touch) =
       const brk = up ? level * (1 + x) : level * (1 - x);
       const until = win[j].time + 3 * DAY;
       let outcome = -1;
+      let hours = 0;
       for (let k = j; k < win.length && win[k].time <= until; k += 1) {
         const b = win[k];
         const held = up ? b.low <= hold : b.high >= hold;
         const broke = up ? b.high >= brk : b.low <= brk;
+        hours = (b.time - win[j].time) / 3_600_000;
         if (held && broke) { outcome = 0.5; break; }
         if (held) { outcome = 1; break; }
         if (broke) { outcome = 0; break; }
       }
       if (outcome < 0) continue;
       const band = dist < 2 * x ? '1–2x' : dist < 4 * x ? '2–4x' : '4–8x';
-      visit({ t, row: r, level, up, band, period, dense, outcome });
+      visit({ t, row: r, level, up, band, period, dense, outcome, hours });
     }
   }
 }

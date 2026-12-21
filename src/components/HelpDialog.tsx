@@ -67,7 +67,8 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <b>Liquidity Map</b> (<kbd>I</kbd>, under Liquidity) shades the chart where money has changed hands. Each dollar
           candle is laid over the prices it traded through and carried forward in time. Old money fades the way people let
           go of a position, and part of it leaves when price comes back through its level. Dark bands are where buyers and
-          sellers kept meeting; light gaps are where price slid through. It is drawn from dollar candles, not from an order
+          sellers kept meeting; price tends to slow down there and slide through the light gaps. Bars on the right edge show
+          the same money price by price for the last candle on screen. It is drawn from dollar candles, not from an order
           book, and it is a map rather than a signal.
         </p>
         <h3>News and flow</h3>

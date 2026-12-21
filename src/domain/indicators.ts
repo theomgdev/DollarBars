@@ -72,6 +72,8 @@ export interface HeatShade {
   grid: LiquidityGrid;
   /** 0–1: how dark the densest cells get. */
   strength: number;
+  /** Draw the money at each price as bars along the right edge, for the last visible candle. */
+  profile?: boolean;
 }
 
 export interface IndicatorInstance {
@@ -301,8 +303,9 @@ export const INDICATORS: IndicatorDef[] = [
     blurb: 'Shades the chart where money has changed hands. Every dollar candle is the same amount of money, so each one is laid over the prices it traded through and carried forward in time; where they pile up the background darkens.',
     note: 'Drawn from dollar candles alone, not from an order book. Old money fades the way people let go of a position: most within days, a patient few for weeks; and when price trades back through a level, part of the money waiting there leaves, like holders getting out at break-even.',
     howTo: [
-      'Dark bands: prices where a lot of money traded and is still waiting. Light gaps: prices the market moved through quickly.',
-      'The shading to the right of the last candle is today’s map, carried forward.',
+      'Dark bands: prices where a lot of money traded and is still waiting. Light gaps: prices with little money behind them.',
+      'Price slows down in dark bands and slides through light gaps: in tests on 43 Binance markets it took about 2–3 times longer to get through a dark band than a light gap, allowing for how fast the market was moving.',
+      'The shading to the right of the last candle is today’s map, carried forward. The bars on the right edge show the same money price by price, for the last candle on screen: scroll back and they show the map as it was then.',
       'When price returns to a band, the band thins: some of the people waiting there have now traded. A band that survives several visits is a strong one.',
       'In tests on 43 Binance markets, price turned back at a dark band more often than at a light one at the same distance, near and far (about 3–7 points more, most when far).',
       'It is a map of where money met, not a signal: dark does not mean buy or sell.',
@@ -313,6 +316,7 @@ export const INDICATORS: IndicatorDef[] = [
       p('memory', 'Memory (days)', 3, 1, 90),
       p('consume', 'Used up on return %', 20, 0, 100, 5),
       p('strength', 'Darkness %', 60, 10, 100, 5),
+      choice('profile', 'Bars on the right edge', ['On', 'Off']),
     ],
     outputs: [
       { ...line('above', 'Band above', CORAL, 1), hint: 'Nearest dark band above the close', extra: true },
@@ -324,7 +328,7 @@ export const INDICATORS: IndicatorDef[] = [
       const levels = liquidityLevels(grid, bars.map((bar) => bar.close));
       return { above: levels.above, below: levels.below, densest: levels.densest };
     },
-    heat: (bars, params) => ({ grid: liquidityFor(bars, params), strength: params.strength / 100 }),
+    heat: (bars, params) => ({ grid: liquidityFor(bars, params), strength: params.strength / 100, profile: params.profile !== 1 }),
   },
   {
     id: 'sma', name: 'Simple moving average', short: 'SMA', group: 'Moving averages', placement: 'price', format: 'price',

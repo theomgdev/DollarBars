@@ -178,3 +178,28 @@ A wick is not a signal of its own here: price turned away from a level once says
 npx vite-node research/liquidity/wicks.ts -- <dir>[,<dir>] ["variant,variant"]
 npx vite-node research/liquidity/rejection.ts -- <dir>[,<dir>]
 ```
+
+## Round 5: does price slide through light gaps?
+
+The map's help used to say light gaps are prices the market moves through quickly. `linger.ts` checks it going forward:
+for each touch of a dense or light row (same touches as the other tests), how many hours until price had moved X away
+from it either way ("leave"), and, when it went through, how long that took ("through"). Hours are also divided by the
+hours price would need to move X at the last three days' pace, so a quiet market can't pass for a sticky band.
+
+| Dense ÷ light, median time | 1–2 X | 2–4 X | 4–8 X | 2020–22 | 2023–26 | Markets |
+|---|---|---|---|---|---|---|
+| First 21, leave (raw hours) | 1.48 | 1.34 | 1.07 | 1.95 | 2.89 | 21/21 |
+| First 21, leave (pace-adjusted) | 2.14 | 2.50 | 2.94 | 2.87 | 3.99 | 21/21 |
+| First 21, through (pace-adjusted) | 2.61 | 2.70 | 2.65 | 2.94 | 4.30 | 21/21 |
+| **Fresh 22, leave (pace-adjusted)** | **2.05** | **2.54** | **5.63** | **3.37** | **3.68** | **22/22** |
+| **Fresh 22, through (pace-adjusted)** | **2.44** | **2.75** | **4.35** | **3.77** | **3.81** | **22/22** |
+| Fresh 22, leave / through (raw hours) | 1.44 / 1.80 | 1.46 / 1.60 | 2.46 / 1.93 | 2.40 / 2.89 | 2.74 / 2.93 | 22/22 |
+
+The rule written before the fresh run (pace-adjusted ratio above 1.3 for both measures in every band and both periods,
+in at least 18 of 22 markets) passed in all 22. This is the map's clearest effect: price slows down in dark bands and
+slides through light gaps, two to three times over. The help text now says so.
+
+```
+npx vite-node research/liquidity/linger.ts -- <dir>[,<dir>]          # raw hours
+NORM=1 npx vite-node research/liquidity/linger.ts -- <dir>[,<dir>]   # pace-adjusted
+```

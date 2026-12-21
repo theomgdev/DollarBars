@@ -184,3 +184,28 @@ Burada iğne kendi başına bir sinyal değil: fiyatın bir seviyeden bir kez ge
 npx vite-node research/liquidity/wicks.ts -- <klasör>[,<klasör>] ["varyant,varyant"]
 npx vite-node research/liquidity/rejection.ts -- <klasör>[,<klasör>]
 ```
+
+## 5. tur: fiyat açık boşluklardan kayıp geçiyor mu?
+
+Haritanın yardımı açık boşlukların piyasanın hızla geçtiği fiyatlar olduğunu söylüyordu. `linger.ts` bunu ileriye dönük
+sınar: yoğun ya da açık bir satıra her dokunuşta (diğer testlerle aynı dokunuşlar), fiyatın herhangi bir yönde X
+uzaklaşması kaç saat sürdü ("ayrılma"), içinden geçtiyse geçmesi kaç saat sürdü ("geçiş"). Saatler ayrıca, son üç günün
+temposuyla X hareket etmek için gereken saatlere bölünür; böylece sakin bir piyasa yapışkan bant gibi görünemez.
+
+| Yoğun ÷ açık, medyan süre | 1–2 X | 2–4 X | 4–8 X | 2020–22 | 2023–26 | Piyasa |
+|---|---|---|---|---|---|---|
+| İlk 21, ayrılma (ham saat) | 1.48 | 1.34 | 1.07 | 1.95 | 2.89 | 21/21 |
+| İlk 21, ayrılma (tempoya göre) | 2.14 | 2.50 | 2.94 | 2.87 | 3.99 | 21/21 |
+| İlk 21, geçiş (tempoya göre) | 2.61 | 2.70 | 2.65 | 2.94 | 4.30 | 21/21 |
+| **Yeni 22, ayrılma (tempoya göre)** | **2.05** | **2.54** | **5.63** | **3.37** | **3.68** | **22/22** |
+| **Yeni 22, geçiş (tempoya göre)** | **2.44** | **2.75** | **4.35** | **3.77** | **3.81** | **22/22** |
+| Yeni 22, ayrılma / geçiş (ham saat) | 1.44 / 1.80 | 1.46 / 1.60 | 2.46 / 1.93 | 2.40 / 2.89 | 2.74 / 2.93 | 22/22 |
+
+Yeni koşudan önce yazılan kural (tempoya göre oran her bantta ve iki dönemde iki ölçü için de 1.3'ün üstünde, 22
+piyasanın en az 18'inde) 22'sinin hepsinde geçti. Haritanın en net etkisi bu: fiyat koyu bantlarda yavaşlıyor, açık
+boşluklardan iki üç kat hızlı kayıp geçiyor. Yardım metni artık bunu söylüyor.
+
+```
+npx vite-node research/liquidity/linger.ts -- <klasör>[,<klasör>]          # ham saat
+NORM=1 npx vite-node research/liquidity/linger.ts -- <klasör>[,<klasör>]   # tempoya göre
+```
