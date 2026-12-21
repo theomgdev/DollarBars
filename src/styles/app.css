@@ -624,7 +624,8 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 .ind-note { font-size: 0.8rem; color: var(--ink-3); border-left: 2px solid var(--accent); padding-left: 9px; line-height: 1.45; }
 .params { display: grid; gap: 8px; }
 .param { display: grid; grid-template-columns: 112px minmax(0, 1fr) 76px; align-items: center; gap: 10px; }
-.param label { font-size: 0.82rem; color: var(--ink-2); }
+.param label, .param-label { font-size: 0.82rem; color: var(--ink-2); }
+.param-choice .segmented { grid-column: 2 / -1; justify-self: start; }
 .param input[type='range'] { width: 100%; accent-color: var(--accent); }
 .param input[type='number'] {
   width: 100%;

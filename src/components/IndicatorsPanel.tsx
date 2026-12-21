@@ -23,6 +23,26 @@ interface IndicatorsPanelProps {
 
 /** Number field that lets people type freely and only settles on a valid value. */
 function ParamField({ param, value, onCommit }: { param: ParamDef; value: number; onCommit: (value: number) => void }) {
+  if (param.choices) return <ChoiceField param={param} value={value} onCommit={onCommit} />;
+  return <NumberField param={param} value={value} onCommit={onCommit} />;
+}
+
+function ChoiceField({ param, value, onCommit }: { param: ParamDef; value: number; onCommit: (value: number) => void }) {
+  return (
+    <div className="param param-choice">
+      <span className="param-label">{param.label}</span>
+      <div className="segmented" role="radiogroup" aria-label={param.label}>
+        {param.choices!.map((label, index) => (
+          <button key={label} type="button" role="radio" aria-checked={value === index} className={value === index ? 'on' : ''} onClick={() => onCommit(index)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NumberField({ param, value, onCommit }: { param: ParamDef; value: number; onCommit: (value: number) => void }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const id = useRef(`param-${Math.random().toString(36).slice(2, 8)}`).current;

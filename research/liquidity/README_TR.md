@@ -45,8 +45,51 @@ görünür.
 de değildir. Paranın nerede buluştuğunu gösteren bir haritadır; uzaktaki koyu bantların dönüş noktası olma eğilimi
 mütevazı ama tekrarlanabilir.
 
+## 2. tur: eski paranın solması (21 Aralık, Cahit'in fikri)
+
+Cahit, pozisyon tutan insanların davranışını izleyen bir solma istedi: beklerler, sabırları tükenir, hâlâ bekleyenler
+fiyat giriş noktalarına dönünce çıkar. `liquidity.ts`'e iki parça eklendi:
+
+- **Patience solması**: kuvvet yasası (ağırlık ≈ zamanın karekökünün tersi; ayarın onda birinden otuz katına altı yarı
+  ömrün karışımı), insan unutması ve gecikme iskontosunda görülen biçim. Ağırlığın çoğu günler içinde gider; ince bir
+  kuyruk haftalarca kalır.
+- **Geri dönüşte erime**: bir mum bir satırdan geçtiğinde, orada bekleyenin o payı mum kendi parasını eklemeden önce
+  silinir (eğilim etkisi: zararda pozisyon tutanlar başa başta çıkar).
+
+Puan: üç uzaklık bandında ortalama alınan yoğun eksi açık tutma oranı (yakın ve uzak eşit sayılır), 2020–26.
+
+| Solma kuralı (ilk 21 piyasa) | Puan | 1–2 / 2–4 / 4–8 X | Puanı > 0 olan piyasa |
+|---|---|---|---|
+| Yarı ömür 7g (ilk sürüm) | +3,1 | +0,9 / +2,8 / +5,7 | 15/21 |
+| Yarı ömür 30g | +2,0 | −0,6 / +0,9 / +5,6 | 15/21 |
+| Patience 3g | +3,5 | +1,2 / +3,0 / +6,4 | 18/21 |
+| Patience 7g | +2,9 | +0,4 / +2,2 / +6,1 | 18/21 |
+| Yarı ömür 7g, %50 erime | +4,6 | +2,8 / +4,5 / +6,5 | 18/21 |
+| Yarı ömür 7g, %20 erime | +5,0 | +3,2 / +5,1 / +6,7 | 20/21 |
+| Patience 7g, %10 / %20 / %30 / %50 / %100 erime | +5,3 / +5,4 / +5,1 / +4,5 / +3,0 | | 21 / 20 / 20 / 19 / 15 |
+| Patience 14g, %20 erime | +4,8 | +2,5 / +4,5 / +7,4 | 19/21 |
+| **Patience 3g, %20 erime** | **+5,9** | **+4,1 / +5,9 / +7,6** | **21/21** |
+
+On üç kural denendi, kazanan bu yüzden olduğundan iyi görünür. 22 yeni piyasa çalıştırılmadan önce kural yazıldı: orada
+her iki dönemde ilk sürümü geçerse varsayılan olsun.
+
+| Yeni 22 piyasa | Puan | 1–2 / 2–4 / 4–8 X | 2020–22 | 2023–26 | > 0 olan |
+|---|---|---|---|---|---|
+| Yarı ömür 7g (ilk sürüm) | +1,8 | −0,2 / +0,8 / +5,0 | +2,5 | +1,4 | 15/22 |
+| **Patience 3g, %20 erime** | **+3,5** | **+1,6 / +3,3 / +5,7** | **+4,3** | **+3,0** | **19/22** |
+
+Geçti ve varsayılan oldu. İşin çoğunu erime yaptı; patience üstüne biraz ekledi.
+
+**Alıcı mı satıcı mı (Cahit'in ikinci fikri).** `sides.ts` koyu satırları yukarı mumların (≥%60) mı aşağı mumların
+(≥%60) mı kurduğuna göre ayırır. İlk 21 piyasada fiyatın üstündeki yukarı-mum satırları daha çok tuttu (%55–56'ya karşı
+%51–52), sanki artık zararda olan alıcılar başa başta satıyormuş gibi. Yeni 22'de 2020–22'de tersine döndü (%49'a karşı
+%56) ve fiyatın altındaki satırlar istikrarlı bir desen göstermedi. Önceden yazılan kural (iki taraf, iki dönem, yeni
+piyasalar) tutmadı; bu yüzden uygulamada yok.
+
 **Yeniden üretmek.** Veri, Growth Compass çalışmasıyla aynı işten gelir (`research/allocation/build-data.mjs`).
 
 ```
 npx vite-node research/liquidity/levels.ts -- <klasör>[,<klasör>] 2,7,30
+npx vite-node research/liquidity/fade.ts -- <klasör>[,<klasör>] ["varyant,varyant"]
+npx vite-node research/liquidity/sides.ts -- <klasör>[,<klasör>]
 ```

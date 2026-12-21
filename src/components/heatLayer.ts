@@ -60,18 +60,21 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
     const [r, g, b] = rgb(color);
     const top = 255 * Math.min(1, Math.max(0, shade.strength)) * 0.7;
     const scale = grid.scale || 1;
+    // The reference each column is drawn against follows its densest price, but lets go of a high
+    // slowly, so a band doesn't jump lighter the moment a new pile of money forms elsewhere.
+    let reference = 0;
     for (let column = 0; column < grid.columns; column += 1) {
       const base = column * grid.rows;
       let peak = 0;
       for (let row = 0; row < grid.rows; row += 1) peak = Math.max(peak, grid.cells[base + row]);
-      if (!peak) continue;
-      // Shape comes from the column itself (its densest price is darkest); how much money the whole
-      // column holds against the window's usual sets how strong it shows, so quiet stretches stay pale.
-      const weight = Math.min(1, Math.sqrt(peak / scale));
+      reference = Math.max(peak, reference * 0.985);
+      if (!reference) continue;
+      // How much money the column holds against the window's usual sets how strong it shows.
+      const weight = Math.min(1, Math.sqrt(reference / scale));
       for (let row = 0; row < grid.rows; row += 1) {
-        const value = grid.cells[base + row] / peak;
-        // A steep curve keeps the background clean and lets only real piles of money show.
-        const a = top * weight * Math.pow(value, 1.8);
+        const value = Math.min(1, grid.cells[base + row] / reference);
+        // A curve keeps the background clean while old, thinner bands stay faintly visible.
+        const a = top * weight * Math.pow(value, 1.5);
         const at = ((grid.rows - 1 - row) * grid.columns + column) * 4;
         pixels.data[at] = r;
         pixels.data[at + 1] = g;

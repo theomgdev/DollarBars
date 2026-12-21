@@ -140,14 +140,27 @@ dosyasında. Bu bir araştırma aracıdır, yatırım tavsiyesi değildir.
 
 Bir para mumu sabit bir para dilimidir; işlem gördüğü fiyatlar, o dilim için alıcı ile satıcının buluştuğu yerdir.
 Liquidity Map her mumu kendi aralığının üstüne serer (yarısı tüm tepe–dip boyunca, yarısı gövdede) ve bir ışın gibi
-zamanda ileri taşır; eski mumlar seçtiğiniz yarı ömürle (varsayılan 7 gün) solar. Işınların üst üste bindiği yerde arka
-plan koyulaşır; böylece grafik tek bakışta paranın nerede buluşmaya devam ettiğini, fiyatın nereden hızla geçtiğini
-gösterir. Son mumun sağında bugünkü harita ileri taşınır. Yalnızca para mumlarından çizilir, emir defterinden değil.
+zamanda ileri taşır; böylece paranın buluşmaya devam ettiği yerde arka plan koyulaşır, fiyatın hızla geçtiği yerde açık
+kalır. Son mumun sağında bugünkü harita ileri taşınır. Yalnızca para mumlarından çizilir, emir defterinden değil.
 
-Growth Compass'ın kullandığı aynı 43 Binance piyasasında sınandı (grafiğin yüklediği gibi 90 günlük pencereler, 2020–26):
-fiyat, başladığı yerden uzaktaki (4–8 tipik mum boyu) koyu bir banda ulaştığında yaklaşık %60 oranında önce geri döndü;
-aynı uzaklıktaki açık bir bantta bu oran yaklaşık %55'ti. Bu fark her iki piyasa grubunda ve hem 2020–22 hem 2023–26'da
-görüldü. Fiyata yakın bantlarda fark yoktu; al ya da sat sinyali değildir. Ayrıntılar: [research/liquidity/README_TR.md](research/liquidity/README_TR.md).
+Eski para, insanların bir pozisyonu bırakma biçimiyle solar. **Patience** (varsayılan) insan hafızası ve iradesi gibi
+solar: önce hızlı, sonra giderek yavaş (saatlerden aylara pek çok yarı ömürden kurulan bir kuvvet yasası); böylece
+tutanların çoğu birkaç günde gider, inatçı birkaçı haftalarca bekler. Fiyat bir seviyeden geri geçtiğinde orada bekleyen
+paranın %20'si ayrılır, tıpkı başa baş noktasında çıkan sahipler gibi; birkaç ziyareti atlatan bant güçlüdür. Klasik sabit
+sönüm **Half-life**, hafıza ve geri dönüşte erime oranı ayarlarda bir tık uzaklıkta.
+
+Grafiğin yüklediği gibi 90 günlük pencerelerle 43 Binance piyasasında sınandı: fiyat bir satıra ulaştığında önce geri
+döndü mü? 21 piyasada on üç solma kuralı karşılaştırıldı; varsayılan sonra hiç görmediği 22 piyasada bir kez denendi.
+
+| Koyu eksi açık bant, fiyatı geri çevirme oranı (2020–26 tümü) | İlk 21 | Yeni 22 |
+|---|---|---|
+| Yarı ömür 7 gün (ilk sürüm) | +3,1 puan | +1,8 puan (22'de 15 piyasa) |
+| **Patience 3 gün, geri dönüşte %20 erime (varsayılan)** | **+5,9 puan** | **+3,5 puan (22'de 19)** |
+
+Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan) ve artık fiyata yakın da görülüyor. Paranın nerede buluştuğunu
+gösteren bir haritadır, al ya da sat sinyali değildir. Bantları alıcının mı satıcının mı kazandığına göre ayırma fikri
+ilk 21 piyasada umut verdi, yeni 22'de tutmadı; bu yüzden uygulamada yok. Ayrıntılar:
+[research/liquidity/README_TR.md](research/liquidity/README_TR.md).
 
 ### Bir dakikada scriptler
 

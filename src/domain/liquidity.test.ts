@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liquidityGrid, liquidityLevels, rowAt } from './liquidity';
+import { fadeLayers, liquidityGrid, liquidityLevels, rowAt } from './liquidity';
 import { computeIndicators, createIndicator, indicatorDef, outputShown } from './indicators';
 
 const DAY = 86_400_000;
@@ -30,6 +30,27 @@ describe('liquidity map', () => {
     const grid = liquidityGrid(bars, { halfLifeDays: 7, rows: 50 });
     const row = rowAt(grid, 100);
     expect(grid.cells[grid.rows + row] / grid.cells[row]).toBeCloseTo(0.5, 5);
+  });
+
+  it('patience fades like people let go: half by the setting, then a long thin tail', () => {
+    const value = (t: number) => fadeLayers('patience', 3 * DAY).reduce((sum, layer) => sum + layer.weight * Math.exp(-t / layer.tau), 0);
+    expect(value(0)).toBeCloseTo(1, 6);
+    expect(value(3 * DAY)).toBeCloseTo(0.5, 3);
+    // Slower than a 3-day half-life later on: after 30 days far more is left.
+    expect(value(30 * DAY)).toBeGreaterThan(Math.pow(0.5, 10) * 20);
+  });
+
+  it('thins a level when price trades back through it', () => {
+    const away = [...flatBars(24, 100), ...flatBars(24, 120, DAY)];
+    const back = [...away, ...flatBars(1, 100, 2 * DAY)];
+    const kept = liquidityGrid(back, { halfLifeDays: 30, rows: 80 });
+    const used = liquidityGrid(back, { halfLifeDays: 30, rows: 80, consume: 0.5 });
+    const row = rowAt(kept, 100);
+    const last = (back.length - 1) * kept.rows;
+    const before = (back.length - 2) * kept.rows;
+    // Without consumption the return only adds; with it, half of what waited there leaves first.
+    expect(kept.cells[last + row]).toBeGreaterThan(kept.cells[before + row]);
+    expect(used.cells[last + row]).toBeLessThan(kept.cells[last + row]);
   });
 
   it('finds the nearest dense band above and below the close', () => {

@@ -161,14 +161,28 @@ only 90 days. The full study, every engine that lost and the sources are in
 
 A dollar candle is a fixed slice of money, so the prices it traded through are where buyers and sellers met for that
 slice. The Liquidity Map lays every candle over its range (half over the whole high–low, half over the body) and carries
-it forward in time like a ray; older candles fade with a half-life you set (7 days by default). Where rays pile up the
-background darkens, so the chart shows at a glance where money keeps meeting and where price slid through quickly. To the
-right of the last candle, today's map is carried forward. It is drawn from dollar candles alone, not from an order book.
+it forward in time like a ray, so the background darkens where money keeps meeting and stays light where price slid
+through. To the right of the last candle, today's map is carried forward. It is drawn from dollar candles alone, not from
+an order book.
 
-Tested on the same 43 Binance markets as Growth Compass (90-day windows as the chart loads them, 2020–26): when price
-reached a dark band far from where it started (4–8 typical candle ranges away), it turned back first about 60% of the
-time, against about 55% for a light band at the same distance, on both market sets and in both 2020–22 and 2023–26. Near
-the price it made no difference, and it is not a buy or sell signal. Details: [research/liquidity/README.md](research/liquidity/README.md).
+Old money fades the way people let go of a position. **Patience** (the default) fades like human memory and willpower:
+quickly at first, then ever more slowly (a power law, built from many half-lives from hours to months), so most holders
+are gone within days and a stubborn few wait for weeks. When price trades back through a level, 20% of the money waiting
+there leaves, like holders getting out at break-even, so a band that survives several visits is a strong one. **Half-life**,
+the classic steady decay, is one click away in the settings, as are the memory and the share used up on a return.
+
+Tested on 43 Binance markets in 90-day windows as the chart loads them: when price reached a row, did it turn back first?
+Thirteen fading rules were compared on 21 markets; the default was then checked once on 22 others it had never seen.
+
+| Dark minus light band, share that turned price back (all 2020–26) | First 21 | Fresh 22 |
+|---|---|---|
+| Half-life 7 days (first version) | +3.1 points | +1.8 points (15 of 22 markets) |
+| **Patience 3 days, 20% used on return (default)** | **+5.9 points** | **+3.5 points (19 of 22)** |
+
+The gap is largest for bands far from the price (about 6 points) and now also shows near it. It is a map of where money
+met, not a buy or sell signal. An idea to split bands by whether buyers or sellers won there looked promising on the
+first 21 markets and did not hold on the fresh 22, so it is not in the app. Details:
+[research/liquidity/README.md](research/liquidity/README.md).
 
 ### Scripts in one minute
 

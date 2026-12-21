@@ -22,6 +22,8 @@ export interface ParamDef {
   max: number;
   step: number;
   default: number;
+  /** A pick from named options instead of a number: the value is the option's index. */
+  choices?: string[];
 }
 
 export interface OutputDef {
@@ -218,18 +220,24 @@ function stochastic(high: Values, low: Values, close: Values, length: number): V
 }
 
 const p = (key: string, label: string, def: number, min: number, max: number, step = 1): ParamDef => ({ key, label, default: def, min, max, step });
+const choice = (key: string, label: string, choices: string[], def = 0): ParamDef => ({ key, label, default: def, min: 0, max: choices.length - 1, step: 1, choices });
 const line = (key: string, label: string, color: string, width: 1 | 2 | 3 = 2): OutputDef => ({ key, label, style: 'line', color, width });
 
 // ── the catalogue ──────────────────────────────────────────────────────
 
 /** The map is needed twice per run (lines and shading); keep the last one. */
-let liquidityCache: { bars: DollarBar[]; length: number; last?: DollarBar; memory: number; grid: LiquidityGrid } | undefined;
-function liquidityFor(bars: DollarBar[], memory: number): LiquidityGrid {
+let liquidityCache: { bars: DollarBar[]; length: number; last?: DollarBar; key: string; grid: LiquidityGrid } | undefined;
+function liquidityFor(bars: DollarBar[], params: Record<string, number>): LiquidityGrid {
   const last = bars[bars.length - 1];
+  const fade = params.fade === 1 ? 'halflife' : 'patience';
+  const key = `${fade}:${params.memory}:${params.consume}`;
   const hit = liquidityCache;
-  if (hit && hit.bars === bars && hit.length === bars.length && hit.last === last && hit.memory === memory) return hit.grid;
-  const grid = liquidityGrid(bars.map((bar) => ({ open: bar.open, high: bar.high, low: bar.low, close: bar.close, time: bar.endTime })), { halfLifeDays: memory });
-  liquidityCache = { bars, length: bars.length, last, memory, grid };
+  if (hit && hit.bars === bars && hit.length === bars.length && hit.last === last && hit.key === key) return hit.grid;
+  const grid = liquidityGrid(
+    bars.map((bar) => ({ open: bar.open, high: bar.high, low: bar.low, close: bar.close, time: bar.endTime })),
+    { halfLifeDays: params.memory, fade, consume: params.consume / 100 },
+  );
+  liquidityCache = { bars, length: bars.length, last, key, grid };
   return grid;
 }
 
@@ -291,16 +299,19 @@ export const INDICATORS: IndicatorDef[] = [
   {
     id: 'liquidity', name: 'Liquidity Map', short: 'Liquidity', group: 'Liquidity', placement: 'price', format: 'price', quietParams: true,
     blurb: 'Shades the chart where money has changed hands. Every dollar candle is the same amount of money, so each one is laid over the prices it traded through and carried forward in time; where they pile up the background darkens.',
-    note: 'Drawn from dollar candles alone, not from an order book. Older candles fade with the memory you set, so a band stays dark only while money keeps coming back to it.',
+    note: 'Drawn from dollar candles alone, not from an order book. Old money fades the way people let go of a position: most within days, a patient few for weeks; and when price trades back through a level, part of the money waiting there leaves, like holders getting out at break-even.',
     howTo: [
-      'Dark bands: prices where a lot of money traded recently. Light gaps: prices the market moved through quickly.',
+      'Dark bands: prices where a lot of money traded and is still waiting. Light gaps: prices the market moved through quickly.',
       'The shading to the right of the last candle is today’s map, carried forward.',
-      'In tests on 43 Binance markets, a dark band far from price turned price back a little more often than a light one at the same distance (about 60% against 55%). Near price it made no difference.',
+      'When price returns to a band, the band thins: some of the people waiting there have now traded. A band that survives several visits is a strong one.',
+      'In tests on 43 Binance markets, price turned back at a dark band more often than at a light one at the same distance, near and far (about 3–7 points more, most when far).',
       'It is a map of where money met, not a signal: dark does not mean buy or sell.',
-      'The nearest dark band above and below, and the densest price, can be drawn as lines (off by default).',
+      'Fading: Patience (default) mimics how people give up over time; Half-life is the classic steady decay.',
     ],
     params: [
-      p('memory', 'Memory, half-life (days)', 7, 1, 90),
+      choice('fade', 'Fading', ['Patience', 'Half-life']),
+      p('memory', 'Memory (days)', 3, 1, 90),
+      p('consume', 'Used up on return %', 20, 0, 100, 5),
       p('strength', 'Darkness %', 60, 10, 100, 5),
     ],
     outputs: [
@@ -308,12 +319,12 @@ export const INDICATORS: IndicatorDef[] = [
       { ...line('below', 'Band below', TEAL, 1), hint: 'Nearest dark band below the close', extra: true },
       { ...line('densest', 'Densest', SLATE, 1), hint: 'The price where the most money sits right now', extra: true },
     ],
-    compute: (bars, { memory }) => {
-      const grid = liquidityFor(bars, memory);
+    compute: (bars, params) => {
+      const grid = liquidityFor(bars, params);
       const levels = liquidityLevels(grid, bars.map((bar) => bar.close));
       return { above: levels.above, below: levels.below, densest: levels.densest };
     },
-    heat: (bars, { memory, strength }) => ({ grid: liquidityFor(bars, memory), strength: strength / 100 }),
+    heat: (bars, params) => ({ grid: liquidityFor(bars, params), strength: params.strength / 100 }),
   },
   {
     id: 'sma', name: 'Simple moving average', short: 'SMA', group: 'Moving averages', placement: 'price', format: 'price',

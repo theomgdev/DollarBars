@@ -19,9 +19,26 @@ export interface LiquidityBar {
   time: number;
 }
 
+/**
+ * How old money fades.
+ * - halflife: a fixed share is lost every day (classic exponential decay).
+ * - patience: people let go the way human memory and willpower fade, quickly at first and then
+ *   ever more slowly (a power law, built as a blend of many half-lives from hours to months):
+ *   most holders give up within days, a stubborn few wait for weeks.
+ */
+export type LiquidityFade = 'halflife' | 'patience';
+
 export interface LiquidityOptions {
-  /** Days for a candle's weight to halve. */
+  /** halflife: days for a candle's weight to halve. patience: days until it has roughly halved. */
   halfLifeDays: number;
+  fade?: LiquidityFade;
+  /**
+   * 0–1: how much of the money waiting at a price leaves when price trades back through it
+   * (people holding a losing position from there get out at break-even). 0 keeps it.
+   */
+  consume?: number;
+  /** Weight of each candle (default 1, every dollar candle is the same money). */
+  weightOf?: (bar: LiquidityBar, index: number) => number;
   /** Price rows in the grid. */
   rows?: number;
   /** Share of each candle laid over its body rather than its whole range. */
@@ -41,6 +58,31 @@ export interface LiquidityGrid {
 }
 
 const DAY = 86_400_000;
+
+/**
+ * Decay as a blend of exponential layers. A single layer is the classic half-life. "Patience" mixes
+ * time scales from a tenth of the setting to thirty times it, weighted like 1/τ, which makes the
+ * blend fade like 1/(1 + t/T): the power law found in human forgetting and delay discounting.
+ * The blend is scaled so its weight has halved after about `halfLifeMs`.
+ */
+export function fadeLayers(fade: LiquidityFade, halfLifeMs: number): Array<{ tau: number; weight: number }> {
+  if (fade === 'halflife') return [{ tau: halfLifeMs / Math.LN2, weight: 1 }];
+  const ratios = [0.1, 0.3, 1, 3, 10, 30];
+  const raw = ratios.map((ratio) => ({ ratio, weight: 1 / Math.sqrt(ratio) }));
+  const total = raw.reduce((sum, item) => sum + item.weight, 0);
+  const shape = raw.map((item) => ({ ratio: item.ratio, weight: item.weight / total }));
+  // Find the unit time at which the blend is worth one half, then scale it to the setting.
+  const value = (t: number) => shape.reduce((sum, item) => sum + item.weight * Math.exp(-t / item.ratio), 0);
+  let lo = 0;
+  let hi = 100;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (value(mid) > 0.5) lo = mid;
+    else hi = mid;
+  }
+  const unit = halfLifeMs / lo;
+  return shape.map((item) => ({ tau: item.ratio * unit, weight: item.weight }));
+}
 
 /** Adds `weight` spread evenly over [from, to] (prices) into one column. */
 function spread(column: Float32Array, low: number, step: number, from: number, to: number, weight: number): void {
@@ -81,17 +123,43 @@ export function liquidityGrid(bars: readonly LiquidityBar[], options: LiquidityO
   high += pad;
   const step = (high - low) / rows;
   const cells = new Float32Array(rows * n);
-  const halfLife = Math.max(0.01, options.halfLifeDays) * DAY;
-  const current = new Float32Array(rows);
+  const layers = fadeLayers(options.fade ?? 'halflife', Math.max(0.01, options.halfLifeDays) * DAY);
+  const state = layers.map(() => new Float32Array(rows));
+  const consume = Math.min(1, Math.max(0, options.consume ?? 0));
+  const add = new Float32Array(rows);
+  const touched = new Float32Array(rows);
   let last = bars[0].time;
   for (let i = 0; i < n; i += 1) {
     const bar = bars[i];
-    const fade = Math.pow(0.5, Math.max(0, bar.time - last) / halfLife);
+    const elapsed = Math.max(0, bar.time - last);
     last = Math.max(last, bar.time);
-    if (fade < 1) for (let r = 0; r < rows; r += 1) current[r] *= fade;
-    spread(current, low, step, bar.low, bar.high, 1 - bodyShare);
-    spread(current, low, step, Math.min(bar.open, bar.close), Math.max(bar.open, bar.close), bodyShare);
-    cells.set(current, i * rows);
+    const weight = options.weightOf ? options.weightOf(bar, i) : 1;
+    add.fill(0);
+    if (weight > 0) {
+      spread(add, low, step, bar.low, bar.high, (1 - bodyShare) * weight);
+      spread(add, low, step, Math.min(bar.open, bar.close), Math.max(bar.open, bar.close), bodyShare * weight);
+    }
+    if (consume > 0) {
+      touched.fill(0);
+      spread(touched, low, step, bar.low, bar.high, Math.max(1e-9, (bar.high - bar.low) / step));
+    }
+    for (let k = 0; k < layers.length; k += 1) {
+      const layer = state[k];
+      const fade = elapsed > 0 ? Math.exp(-elapsed / layers[k].tau) : 1;
+      const share = layers[k].weight;
+      for (let r = 0; r < rows; r += 1) {
+        let v = layer[r] * fade;
+        // Price came back through this row: some of those waiting there leave.
+        if (consume > 0 && touched[r] > 0) v *= 1 - consume * Math.min(1, touched[r]);
+        layer[r] = v + add[r] * share;
+      }
+    }
+    const base = i * rows;
+    for (let r = 0; r < rows; r += 1) {
+      let sum = 0;
+      for (let k = 0; k < layers.length; k += 1) sum += state[k][r];
+      cells[base + r] = sum;
+    }
   }
   return { low, high, rows, columns: n, cells, scale: quantile(cells, 0.985) || 1 };
 }
