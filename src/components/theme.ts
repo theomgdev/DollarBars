@@ -12,6 +12,8 @@ export interface ChartPalette {
   downBody: string;
   duration: string;
   durationBusy: string;
+  /** Liquidity Map shading. */
+  heat: string;
 }
 
 const INK = {
@@ -24,6 +26,7 @@ const INK = {
   down: '#e5583f',
   duration: 'rgba(236, 230, 217, 0.16)',
   durationBusy: 'rgba(232, 185, 49, 0.55)',
+  heat: '#8796f2',
   ink: '#ece6d9',
 };
 
@@ -37,6 +40,7 @@ const PAPER = {
   down: '#c8412b',
   duration: 'rgba(31, 29, 25, 0.16)',
   durationBusy: 'rgba(176, 124, 12, 0.65)',
+  heat: '#3446b0',
   ink: '#1f1d19',
 };
 

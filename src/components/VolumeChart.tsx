@@ -598,7 +598,7 @@ export function VolumeChart({
         candles.attachPrimitive(layer);
         layers.set(uid, layer);
       }
-      layer.set(item.heat!, palette.text);
+      layer.set(item.heat!, palette.heat);
     }
   }, [indicators, palette]);
 

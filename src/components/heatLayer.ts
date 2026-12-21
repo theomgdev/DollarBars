@@ -58,14 +58,20 @@ export class HeatLayer implements ISeriesPrimitive<Time> {
     if (!context) return;
     const pixels = context.createImageData(grid.columns, grid.rows);
     const [r, g, b] = rgb(color);
-    const top = 255 * Math.min(1, Math.max(0, shade.strength)) * 0.62;
+    const top = 255 * Math.min(1, Math.max(0, shade.strength)) * 0.7;
     const scale = grid.scale || 1;
     for (let column = 0; column < grid.columns; column += 1) {
       const base = column * grid.rows;
+      let peak = 0;
+      for (let row = 0; row < grid.rows; row += 1) peak = Math.max(peak, grid.cells[base + row]);
+      if (!peak) continue;
+      // Shape comes from the column itself (its densest price is darkest); how much money the whole
+      // column holds against the window's usual sets how strong it shows, so quiet stretches stay pale.
+      const weight = Math.min(1, Math.sqrt(peak / scale));
       for (let row = 0; row < grid.rows; row += 1) {
-        const value = Math.min(1, grid.cells[base + row] / scale);
-        // A gentle curve keeps faint money visible without washing the chart.
-        const a = top * Math.pow(value, 0.85);
+        const value = grid.cells[base + row] / peak;
+        // A steep curve keeps the background clean and lets only real piles of money show.
+        const a = top * weight * Math.pow(value, 1.8);
         const at = ((grid.rows - 1 - row) * grid.columns + column) * 4;
         pixels.data[at] = r;
         pixels.data[at + 1] = g;
