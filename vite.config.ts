@@ -38,5 +38,5 @@ function securityPolicy(): Plugin {
 
 export default defineConfig({
   plugins: [react(), securityPolicy()],
-  base: process.env.GITHUB_ACTIONS ? '/DollarBars/' : '/',
+  base: '/',
 });

@@ -7,7 +7,7 @@ Yatay ekseni zaman değil **işlem gören para** olan mumlar. "Dakikada bir mum"
 muma yayılır, sakin bir gece bir iki muma sığar. Fiyat hareketine hacimden bakan bir balıkgözü
 mercek gibi düşünülebilir.
 
-**Canlı sürüm:** https://theomgdev.github.io/DollarBars/
+**Canlı sürüm:** https://dollarbars.cahitkarahan.com/
 
 DollarBars bu mumların üstüne kurulmuş tam bir işlem çalışma alanıdır: çoklu grafik düzenleri,
 indikatörler, çizimler, kâğıt üstünde işlem (paper trading), birbirini yapı taşı olarak

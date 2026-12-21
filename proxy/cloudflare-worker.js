@@ -13,7 +13,7 @@
  *        https://<your-worker>.<you>.workers.dev/?url={url}
  *
  * Optional: set ALLOWED_ORIGIN (Settings → Variables) to your DollarBars address,
- * e.g. https://theomgdev.github.io, so other sites can't use your worker.
+ * e.g. https://dollarbars.cahitkarahan.com, so other sites can't use your worker.
  */
 // Public, read-only market data only. Each host is limited to the paths DollarBars calls.
 const ALLOWED = {

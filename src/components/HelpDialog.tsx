@@ -95,7 +95,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <dt><kbd>Alt</kbd> + letter</dt><dd>Drawing tools (<kbd>Alt</kbd> <kbd>T</kbd> trend line)</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close any panel</dd>
         </dl>
-        <p className="help-small">Not investment advice. <a href="https://theomgdev.github.io/projects/dollarbars/" target="_blank" rel="noopener noreferrer">How volume bars work · Cahit Karahan</a> · <a href="https://theomgdev.github.io/Trade-Evo-Lab/" target="_blank" rel="noopener noreferrer">Explore Trade-Evo Lab</a>. Source code on <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">GitHub</a>.</p>
+        <p className="help-small">Not investment advice. <a href="https://cahitkarahan.com/projects/dollarbars/" target="_blank" rel="noopener noreferrer">How volume bars work · Cahit Karahan</a> · <a href="https://tradeevo.cahitkarahan.com/" target="_blank" rel="noopener noreferrer">Explore Trade-Evo Lab</a>. Source code on <a href="https://github.com/theomgdev/DollarBars" target="_blank" rel="noreferrer">GitHub</a>.</p>
       </article>
     </div>
   );

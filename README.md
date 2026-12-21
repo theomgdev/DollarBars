@@ -6,7 +6,7 @@ A professional, open-source market-structure microscope: candles whose horizonta
 of detailed candles while a quiet overnight session compresses into one or two. It is the
 closest thing to a volume fisheye lens for price action.
 
-**Live demo:** https://theomgdev.github.io/DollarBars/
+**Live demo:** https://dollarbars.cahitkarahan.com/
 
 Turkish version: [README_TR.md](README_TR.md)
 
