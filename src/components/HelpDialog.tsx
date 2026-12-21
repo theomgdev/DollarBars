@@ -57,9 +57,10 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         <h3>Growth Compass</h3>
         <p>
           <b>Growth Compass</b> reads how much of your money to hold in a market for the fastest long-run growth after
-          costs. It is an indicator (<kbd>I</kbd>, under Allocation) and a panel (<kbd>G</kbd>) that also weighs the
-          chart’s market against your watchlist. It learns from the history the chart has loaded, so 90 days reads best.
-          A research tool, not financial advice.
+          costs. It starts from half and leans in when dollar candles fill faster than usual, out when they slow. It is
+          an indicator (<kbd>I</kbd>, under Allocation) and a panel (<kbd>G</kbd>) that also weighs the chart’s market
+          against your watchlist. It learns from the history the chart has loaded, so 90 days reads best. A research
+          tool, not financial advice.
         </p>
         <h3>News and flow</h3>
         <p>

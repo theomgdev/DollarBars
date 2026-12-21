@@ -1,5 +1,5 @@
 import type { DollarBar } from './types';
-import { GrowthEngine } from './allocation';
+import { GrowthEngine, TempoCompass } from './allocation';
 
 /**
  * Technical indicators, computed bar by bar on the dollar candles.
@@ -200,42 +200,47 @@ const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume ba
 export const INDICATORS: IndicatorDef[] = [
   {
     id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share',
-    blurb: 'How much of your money to hold in this market for the fastest long-run growth, net of trading costs. The band shows how much the sizing rules disagree; the dots, the fixed share that would have grown most over the memory.',
-    note: 'Built for dollar candles: every candle holds the same money, so the rules are scored on like-for-like steps. Read the 90-day history for a settled reading. A research tool, not financial advice.',
+    blurb: 'How much of your money to hold in this market for the fastest long-run growth after costs. The bold line leans away from 50% as dollar candles fill faster or slower than usual; the thin line is the universal reading (the share that grew most lately); the dots, the best fixed share of the memory.',
+    note: 'Reads the money clock: how fast each dollar candle fills. It holds 50% until it has 20 days of candles, so load 30 or 90 days. Tested out of sample on 43 Binance markets; a research tool, not financial advice.',
     params: [
       p('max', 'Most to hold %', 100, 10, 100, 5),
-      p('memory', 'Memory (days)', 90, 7, 365),
+      p('memory', 'Universal memory (days)', 90, 7, 365),
       p('cost', 'Cost per trade (bp)', 10, 0, 100),
-      p('band', 'No-trade band %', 5, 0, 25),
     ],
     outputs: [
       line('allocation', 'Hold', TEAL, 2),
-      line('upper', 'Band high', SLATE, 1),
-      line('lower', 'Band low', SLATE, 1),
+      line('target', 'Target', TEAL, 1),
+      line('universal', 'Universal', SLATE, 1),
       { key: 'best', label: 'Best fixed', style: 'dots', color: MUSTARD },
     ],
     levels: [0, 50, 100], range: [0, 100],
-    compute: (bars, { max, memory, cost, band }) => {
+    compute: (bars, { max, memory, cost }) => {
       const n = bars.length;
       const allocation = nan(n);
-      const upper = nan(n);
-      const lower = nan(n);
+      const target = nan(n);
+      const universal = nan(n);
       const best = nan(n);
-      if (n < 2) return { allocation, upper, lower, best };
+      if (n < 2) return { allocation, target, universal, best };
       // Candles per day sets the horizons' scale (it says nothing about direction).
       const span = bars[n - 1].endTime - bars[0].startTime;
       const perDay = span > 0 ? (n * 86_400_000) / span : 24;
-      const engine = new GrowthEngine({ barsPerDay: perDay, maxFraction: max / 100, memoryDays: memory, cost: cost / 10_000, band: band / 100, families: ['fixed'] });
+      const tempo = new TempoCompass({ barsPerDay: perDay, maxFraction: max / 100, cost: cost / 10_000 });
+      const engine = new GrowthEngine({ barsPerDay: perDay, maxFraction: max / 100, memoryDays: memory, cost: cost / 10_000, families: ['fixed'] });
       for (let i = 0; i < n; i += 1) {
         const bar = bars[i];
-        const point = engine.push({ time: bar.endTime, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
-        if (!point) continue;
-        allocation[i] = point.held * 100;
-        upper[i] = Math.min(max, (point.fraction + point.spread) * 100);
-        lower[i] = Math.max(0, (point.fraction - point.spread) * 100);
-        best[i] = point.bestFixed * 100;
+        const price = { time: bar.endTime, open: bar.open, high: bar.high, low: bar.low, close: bar.close };
+        const lean = tempo.push({ ...price, minutes: Math.max(1, bar.minuteCount) });
+        const point = engine.push(price);
+        if (lean) {
+          allocation[i] = lean.held * 100;
+          target[i] = lean.fraction * 100;
+        }
+        if (point) {
+          universal[i] = point.fraction * 100;
+          best[i] = point.bestFixed * 100;
+        }
       }
-      return { allocation, upper, lower, best };
+      return { allocation, target, universal, best };
     },
   },
   {

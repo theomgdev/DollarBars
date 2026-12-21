@@ -110,7 +110,7 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 | Area | What it does | Where |
 |---|---|---|
 | Charts | 1, 2, 3 or 4 charts side by side, each with its own market, history and candle size. Optional linked crosshairs and "same market everywhere" | Layout menu, top right |
-| Growth Compass | How much of your money to hold for the fastest long-run growth after costs, on one market (indicator) or a basket of the chart's market and your watchlist (panel). Tested out of sample on six years of Binance data | `I` → Allocation, `G` |
+| Growth Compass | How much of your money to hold for the fastest long-run growth after costs, leaning with how fast dollar candles fill, on one market (indicator) or a basket of the chart's market and your watchlist (panel). Tested on 43 Binance markets, 22 of them never used while building it | `I` → Allocation, `G` |
 | Indicators | 24 built-in studies (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
 | Drawings | Trend line, ray, horizontal and vertical lines, box, Fibonacci, measure (move, time and money traded), anchored VWAP, notes. Drag, restyle, lock, hide; kept per market | Left rail, `Alt` + letter |
 | Paper trading | Pretend money at live prices: market, limit and stop orders, take profit and stop loss, fees, slippage and leverage you set. Orders sit on the chart and can be dragged. A journal keeps why you took each trade | `T` |
@@ -131,32 +131,28 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 The platform's own study, built for dollar candles. It answers one question: **how much of your money should be in
 this market for the fastest long-run growth, after trading costs?**
 
-- **How it decides.** It holds a field of fixed shares (0%, 10%, … 100% of your equity) side by side on the same
-  candles, each paying the same costs, and shows their average weighted by how much each grew: Cover's universal
-  portfolio. It needs no forecast of the price, and in hindsight it can only trail the best fixed share by a small,
-  known amount. A no-trade band keeps it from trading on noise.
-- **On the chart** (`I` → Allocation): the share to hold as a 0–100% line, a band showing how much the sizing rules
-  disagree, and dots for the fixed share that would have grown most over its memory.
-- **For a basket** (`G`): the chart's market plus up to seven from your watchlist, read on the chart's dollar clock.
-  It mixes cash, the equal and calm baskets and each market alone, and shows the weights, each market's own reading
-  and how the weights moved.
-- **In scripts:** `use('Growth Compass').allocation` (0–100). The editor ships *Ride the compass* and *Compass basket*.
+- **How it decides.** It starts from half your money, the share that earns the most from rebalancing when nothing is
+  known, and reads the money clock: how fast each dollar candle fills against its usual pace. As candles close it
+  learns, by Online Newton Step on log growth, how far to lean in when money rushes in and lean out when it dries up.
+  It trades through the growth-optimal no-trade band for your cost, and holds exactly 50% until it has seen 20 days.
+- **On the chart** (`I` → Allocation): the share held (bold), its target before the band (thin), the universal
+  reading (the fixed share that grew most lately, grey) and the best fixed share of the memory (dots).
+- **For a basket** (`G`): a dial and the money clock's heartbeat for the chart's market, then the chart's market plus up
+  to seven from your watchlist, mixed by how much each recipe grew (cash, equal and calm baskets, each market alone).
+- **In scripts:** `use('Growth Compass').allocation` (0–100), plus `.target`, `.universal` and `.best`. The editor
+  ships *Ride the compass* and *Compass basket*.
 
-What the tests found (Binance, 21 markets including LUNA, FTT and MATIC; tuned on 2020–22, tested once on 2023 to
-Nov 2026, 0.1% cost per trade):
+What the tests found, on 22 Binance markets it had never seen, with a 0.1% cost per trade (gain in yearly log growth
+over a rebalanced 50% with the same band, and how many markets it won):
 
-| Test 2023–26, one market | Log growth per year | Median worst drawdown | Beats buy & hold |
+| Fresh markets | 2020–26 | 2023–26 | 2020–22 |
 |---|---|---|---|
-| Buy & hold | −0.083 | 81% | – |
-| Plug-in Kelly (μ/σ²) | −0.183 | 74% | 6 of 21 |
-| Trend on/off | −0.385 | 87% | 4 of 21 |
-| Volatility target | −0.029 | 72% | 9 of 21 |
-| **Growth Compass** | **+0.045** | **52%** | **15 of 21** |
-| Plain 50%, rebalanced | +0.065 | 49% | 15 of 21 |
+| Growth Compass, long history | +0.048 | +0.073 (15 of 22) | +0.005 |
+| As the chart sees it, 90 days | +0.016 | +0.042 (17 of 22) | −0.026 |
 
-It stepped out of LUNA's and FTT's collapses that buy-and-hold rode to the floor, and trails a market that only goes up
-(BTC 2023–26). A plain, rebalanced 50% did slightly better in 2023–26; the compass was far ahead of it in 2020–22. The
-full study, the methods that lost, the overfitting checks and the sources are in
+Twelve engines were tried, including order-flow, liquidity-sweep, absorption and "smart money" learners; only the
+money clock's speed held up on fresh markets. The edge is small, mostly from 2023–26, and halves when the chart loads
+only 90 days. The full study, every engine that lost and the sources are in
 [research/allocation/README.md](research/allocation/README.md). It is a research tool, not financial advice.
 
 ### Scripts in one minute

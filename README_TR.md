@@ -88,7 +88,7 @@ uzaklaşırsınız.
 | Bölüm | Ne yapar | Nerede |
 |---|---|---|
 | Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa" | Sağ üstte düzen menüsü |
-| Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği: tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). Altı yıllık Binance verisinde örneklem dışında sınandı | `I` → Allocation, `G` |
+| Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği; para mumlarının dolma hızına göre eğilir. Tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). 43 Binance piyasasında sınandı, 22'si yapım sırasında hiç kullanılmadı | `I` → Allocation, `G` |
 | İndikatörler | 24 yerleşik çalışma (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
 | Çizimler | Trend çizgisi, ışın, yatay ve dikey çizgi, kutu, Fibonacci, ölçüm (hareket, süre, dönen para), sabitlenmiş VWAP, not. Sürükleme, stil, kilit, gizleme; piyasa başına saklanır | Sol ray, `Alt` + harf |
 | Kâğıt üstünde işlem | Canlı fiyatlarla sanal para: piyasa, limit ve stop emirleri, kâr al ve zarar durdur, ayarlanabilir komisyon, kayma ve kaldıraç. Emirler grafikte durur ve sürüklenebilir. Günlük, her işlemin nedenini saklar | `T` |
@@ -109,34 +109,30 @@ uzaklaşırsınız.
 Platformun kendi göstergesi, para mumları için yapıldı. Tek bir soruyu yanıtlar: **uzun vadede, işlem maliyetleri
 düşüldükten sonra en hızlı büyüme için paranızın ne kadarı bu piyasada olmalı?**
 
-- **Nasıl karar verir.** Sabit payları (sermayenin %0'ı, %10'u … %100'ü) aynı mumlarda yan yana tutar, her biri aynı
-  maliyeti öder; gösterdiği pay, bunların ne kadar büyüdüklerine göre ağırlıklandırılmış ortalamasıdır: Cover'ın
-  evrensel portföyü. Fiyat tahmini gerekmez ve geriye dönüp bakıldığında en iyi sabit paydan yalnızca küçük ve bilinen
-  bir farkla geride kalabilir. İşlem yapmama bandı, gürültüye göre alım satımı engeller.
-- **Grafikte** (`I` → Allocation): tutulacak pay 0–100% çizgisi, boyutlandırma kurallarının ne kadar ayrıştığını
-  gösteren bant ve hafıza süresince en çok büyüyecek sabit payı gösteren noktalar.
-- **Sepet için** (`G`): grafiğin piyasası ve izleme listenizden en fazla yedi piyasa, grafiğin para saatinde okunur.
-  Nakit, eşit ve sakin sepetler ile her piyasanın tek başına hâlini karıştırır; ağırlıkları, her piyasanın kendi
-  okumasını ve ağırlıkların zaman içinde nasıl değiştiğini gösterir.
-- **Scriptlerde:** `use('Growth Compass').allocation` (0–100). Editörde *Ride the compass* ve *Compass basket* örnekleri var.
+- **Nasıl karar verir.** Paranızın yarısından başlar; hiçbir şey bilinmiyorken dengelemeden en çok kazanan pay budur.
+  Sonra para saatini okur: her para mumunun her zamanki hızına göre ne kadar hızlı dolduğunu. Mumlar kapandıkça, log
+  büyüme üzerinde Online Newton Step ile, para hücum ederken ne kadar eğilmesi, para çekilirken ne kadar geri çekilmesi
+  gerektiğini öğrenir. Maliyetinize göre en iyi işlem yapmama bandından işlem yapar; 20 günlük mum görene kadar tam %50 tutar.
+- **Grafikte** (`I` → Allocation): tutulan pay (kalın), bant öncesi hedef (ince), evrensel okuma (son dönemde en çok
+  büyüyen sabit pay, gri) ve hafıza süresince en iyi sabit pay (noktalar).
+- **Sepet için** (`G`): grafiğin piyasası için kadran ve para saatinin kalp atışı; ardından grafiğin piyasası ve izleme
+  listenizden en fazla yedi piyasa, her tarifin ne kadar büyüdüğüne göre karıştırılır (nakit, eşit ve sakin sepetler,
+  her piyasa tek başına).
+- **Scriptlerde:** `use('Growth Compass').allocation` (0–100), ayrıca `.target`, `.universal` ve `.best`. Editörde
+  *Ride the compass* ve *Compass basket* örnekleri var.
 
-Testlerin sonucu (Binance, LUNA, FTT ve MATIC dahil 21 piyasa; ayarlar 2020–22'de seçildi, 2023'ten Kasım 2026'ya kadar
-bir kez sınandı, işlem başına %0,1 maliyet):
+Testlerin sonucu, daha önce hiç görmediği 22 Binance piyasasında, işlem başına %0,1 maliyetle (aynı bantla dengelenen
+%50'ye göre yıllık log büyümedeki fark ve kazandığı piyasa sayısı):
 
-| 2023–26 testi, tek piyasa | Yıllık log büyüme | En kötü düşüşün medyanı | Al ve tut'u geçtiği |
+| Yeni piyasalar | 2020–26 | 2023–26 | 2020–22 |
 |---|---|---|---|
-| Al ve tut | −0,083 | %81 | – |
-| Doğrudan Kelly (μ/σ²) | −0,183 | %74 | 21'de 6 |
-| Trend aç/kapa | −0,385 | %87 | 21'de 4 |
-| Volatilite hedefi | −0,029 | %72 | 21'de 9 |
-| **Growth Compass** | **+0,045** | **%52** | **21'de 15** |
-| Sabit %50, dengelenerek | +0,065 | %49 | 21'de 15 |
+| Growth Compass, uzun geçmiş | +0,048 | +0,073 (22'de 15) | +0,005 |
+| Grafiğin gördüğü gibi, 90 gün | +0,016 | +0,042 (22'de 17) | −0,026 |
 
-LUNA ve FTT çöküşlerinden, al ve tut'un dibe kadar taşındığı yerde çekildi; yalnızca yükselen bir piyasanın (2023–26
-BTC) gerisinde kalır. 2023–26'da düz, dengelenen bir %50 biraz daha iyi sonuç verdi; 2020–22'de ise pusula onun çok
-önündeydi. Çalışmanın tamamı, kaybeden yöntemler, aşırı uyum kontrolleri ve kaynaklar
-[research/allocation/README_TR.md](research/allocation/README_TR.md) dosyasında. Bu bir araştırma aracıdır, yatırım
-tavsiyesi değildir.
+Emir akışı, likidite süpürmesi, emilim ve "smart money" öğrenicileri dahil on iki motor denendi; yeni piyasalarda yalnızca
+para saatinin hızı ayakta kaldı. Üstünlük küçük, çoğu 2023–26'dan geliyor ve grafik yalnızca 90 gün yüklediğinde yarıya
+iniyor. Çalışmanın tamamı, kaybeden her motor ve kaynaklar [research/allocation/README_TR.md](research/allocation/README_TR.md)
+dosyasında. Bu bir araştırma aracıdır, yatırım tavsiyesi değildir.
 
 ### Bir dakikada scriptler
 

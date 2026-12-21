@@ -556,3 +556,123 @@ export function basketCompass(input: BasketInput): Array<BasketPoint | undefined
   }
   return out;
 }
+
+// ── Tempo Compass: sizing that learns how the money clock's speed should tilt the holding ──
+
+export interface TempoBar extends PriceBar {
+  /** Minutes the dollar candle took to fill. */
+  minutes: number;
+}
+
+export interface TempoOptions {
+  barsPerDay: number;
+  maxFraction?: number;
+  /** Starting tilt per unit of tempo (learned on 2020–22 Binance data: 0.45). */
+  prior?: number;
+  /** Cost per unit traded; sets the no-trade band. */
+  cost?: number;
+  /** Days of candles to see before leaning away from 50% (tempo needs a usual pace to compare with). */
+  minDays?: number;
+}
+
+export interface TempoPoint {
+  /** Target share, before the no-trade band. */
+  fraction: number;
+  /** Share an account following it holds after the band. */
+  held: number;
+  /** How fast candles are filling now, in standard deviations from usual (smoothed over a day). */
+  tempo: number;
+  /** What the engine has learned so far: share added per unit of tempo. */
+  tilt: number;
+  /** False while it has seen too little history to lean, and holds 50%. */
+  leaning: boolean;
+}
+
+/**
+ * Tempo Compass. On a dollar chart every candle holds the same money, so how long a candle takes
+ * to fill is the market's heartbeat. The engine starts from 50% (the share that collects the most
+ * rebalancing premium when nothing is known) and learns online, by Online Newton Step on log
+ * wealth, how far to lean in when candles fill faster than usual and lean out when they slow.
+ * Tempo is smoothed over a day and so is the target, so it never flips on one candle, and trades
+ * go through the growth-optimal no-trade band for the cost (Gerhold, Muhle-Karbe, Schachermayer).
+ *
+ * In the round-2 study it was the only engine of twelve that beat a rebalanced 50% on 22 markets
+ * it had never seen, over 2020–26 and over 2023–26 alone. See research/allocation.
+ */
+export class TempoCompass {
+  private readonly maxFraction: number;
+  private readonly cost: number;
+  private readonly aZ: number;
+  private readonly aDay: number;
+  private zMean = NaN;
+  private zVar = 0;
+  private smoothTempo = 0;
+  private theta: number;
+  private A = 1;
+  private prevClose = NaN;
+  private prevX = 0;
+  private prevB = 0.5;
+  private target = 0.5;
+  private held = 0;
+  private count = 0;
+  private readonly warmup: number;
+  private firstTime = NaN;
+  private readonly minMs: number;
+
+  constructor(options: TempoOptions) {
+    const bpd = Math.max(0.05, options.barsPerDay);
+    this.maxFraction = options.maxFraction ?? 1;
+    this.cost = options.cost ?? 0.001;
+    this.theta = options.prior ?? 0.45;
+    this.aZ = 1 - decay(10 * bpd);
+    this.aDay = 2 / (bpd + 1);
+    this.warmup = Math.max(10, Math.min(100, Math.round(2 * bpd)));
+    this.minMs = (options.minDays ?? 20) * 86_400_000;
+  }
+
+  private band(b: number): number {
+    return Math.max(0.01, Math.cbrt(0.75 * b * b * (1 - b) * (1 - b)) * Math.cbrt(this.cost));
+  }
+
+  push(bar: TempoBar): TempoPoint | undefined {
+    if (!(bar.close > 0)) return undefined;
+    const first = !Number.isFinite(this.prevClose);
+    if (first) this.firstTime = bar.time;
+    const R = first ? 0 : bar.close / this.prevClose - 1;
+    this.prevClose = bar.close;
+    if (!first) {
+      // Learn from the return the last target earned (unless it was pinned at a bound).
+      const raw = 0.5 + this.theta * this.prevX;
+      if (raw > 0 && raw < 1 && this.count >= this.warmup) {
+        const g = (-R * this.prevX) / (1 + this.prevB * R);
+        this.A += g * g;
+        this.theta = clamp(this.theta - g / this.A, -2, 2);
+      }
+      this.held = (this.held * (1 + R)) / (1 + this.held * R);
+    }
+    const speed = -Math.log(Math.max(1, bar.minutes));
+    if (!Number.isFinite(this.zMean)) this.zMean = speed;
+    else {
+      const d = speed - this.zMean;
+      this.zMean += this.aZ * d;
+      this.zVar = (1 - this.aZ) * (this.zVar + this.aZ * d * d);
+    }
+    const z = this.zVar > 0 ? clamp((speed - this.zMean) / Math.sqrt(this.zVar), -3, 3) : 0;
+    this.smoothTempo += this.aDay * (z - this.smoothTempo);
+    this.count += 1;
+    if (this.count < this.warmup) return undefined;
+    const x = this.smoothTempo / 3;
+    const leaning = bar.time - this.firstTime >= this.minMs;
+    const b = leaning ? clamp(0.5 + this.theta * x, 0, 1) : 0.5;
+    this.prevX = x;
+    this.prevB = b;
+    this.target += this.aDay * (b - this.target);
+    const want = this.target * this.maxFraction;
+    const band = this.band(this.target) * this.maxFraction;
+    if (Math.abs(want - this.held) > band) {
+      const edge = want + Math.sign(this.held - want) * band;
+      this.held = Math.abs(want - this.held) > 3 * band ? want : edge;
+    }
+    return { fraction: want, held: this.held, tempo: this.smoothTempo, tilt: this.theta, leaning };
+  }
+}

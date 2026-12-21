@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GrowthEngine, basketCompass, growthCompass, kellyWeights, projectCapped, shrinkCovariance, type PriceBar } from './allocation';
+import { GrowthEngine, TempoCompass, basketCompass, growthCompass, kellyWeights, projectCapped, shrinkCovariance, type PriceBar } from './allocation';
 import { INDICATORS } from './indicators';
 import { readBasket } from './basket';
 import type { DollarBar, MinuteCandle } from './types';
@@ -97,6 +97,53 @@ describe('Growth Compass engine', () => {
   });
 });
 
+describe('Tempo Compass', () => {
+  /** Minutes per candle: quick in rallies (money rushing in), slow in falls. */
+  const tempoBars = (count: number, seed: number) => {
+    let s = seed;
+    let price = 100;
+    return Array.from({ length: count }, (_, i) => {
+      s = (s * 16807) % 2147483647;
+      const fast = Math.floor(i / 300) % 2 === 0;
+      const r = (fast ? 0.0015 : -0.0012) + ((s / 2147483647) - 0.5) * 0.01;
+      const open = price;
+      price *= Math.exp(r);
+      return { time: (i + 1) * HALF_HOUR, open, high: Math.max(open, price), low: Math.min(open, price), close: price, minutes: fast ? 12 : 60 };
+    });
+  };
+
+  it('holds 50% until it has seen 20 days, then learns to lean in when candles fill fast', () => {
+    const bars = tempoBars(48 * 200, 3);
+    const engine = new TempoCompass({ barsPerDay: 48 });
+    const points = bars.map((bar) => engine.push(bar));
+    const early = points.slice(0, 48 * 19).filter(Boolean);
+    for (const p of early) expect(p!.fraction).toBeCloseTo(0.5, 6);
+    const last = points.at(-1)!;
+    expect(last.leaning).toBe(true);
+    expect(last.tilt).toBeGreaterThan(0.45);
+    // In a fast stretch it holds more than in a slow one.
+    const fastAt = points[9250]!; // block 30 fills fast
+    const slowAt = points[9550]!; // block 31 fills slowly
+    expect(fastAt.tempo).toBeGreaterThan(slowAt.tempo);
+    expect(fastAt.fraction).toBeGreaterThan(slowAt.fraction);
+  });
+
+  it('never looks ahead and stays within 0 and the cap', () => {
+    const bars = tempoBars(48 * 60, 9);
+    const run = (list: typeof bars) => {
+      const e = new TempoCompass({ barsPerDay: 48, maxFraction: 0.8 });
+      return list.map((bar) => e.push(bar));
+    };
+    const full = run(bars);
+    const cut = run(bars.slice(0, 48 * 40));
+    for (let i = 0; i < cut.length; i += 1) expect(cut[i]).toEqual(full[i]);
+    for (const p of full) if (p) {
+      expect(p.held).toBeGreaterThanOrEqual(0);
+      expect(p.held).toBeLessThanOrEqual(0.8 + 1e-12);
+    }
+  });
+});
+
 describe('portfolio helpers', () => {
   it('projects onto the capped budget', () => {
     expect(projectCapped([0.2, 0.3], 1, 1)).toEqual([0.2, 0.3]);
@@ -182,16 +229,13 @@ describe('Growth Compass indicator', () => {
       id: i, bucket: i + 1, startTime: bar.time - HALF_HOUR, endTime: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close,
       baseVolume: 1, quoteVolume: 1, minuteCount: 30, durationMs: HALF_HOUR, isComplete: true,
     }));
-    const out = def.compute(bars, { max: 100, memory: 90, cost: 10, band: 5 });
+    const out = def.compute(bars, { max: 100, memory: 90, cost: 10 });
     const values = out.allocation.filter(Number.isFinite);
     expect(values.length).toBeGreaterThan(1800);
     for (const v of values) {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(100);
     }
-    for (let i = 0; i < bars.length; i += 1) {
-      if (!Number.isFinite(out.allocation[i])) continue;
-      expect(out.lower[i]).toBeLessThanOrEqual(out.upper[i] + 1e-9);
-    }
+    for (const v of out.universal.filter(Number.isFinite)) expect(v).toBeLessThanOrEqual(100);
   });
 });

@@ -218,13 +218,14 @@ strategy({
     kind: 'strategy',
     blurb: 'Holds the share of equity Growth Compass reads after each candle: the built-in allocation, as a strategy you can test or run as a bot.',
     source: `// Growth Compass is a built-in indicator, so any script can call it with use().
-// .allocation is the share to hold (0–100) after its no-trade band, .best the fixed share
-// that grew most over its memory, .upper and .lower how much its sizing rules disagree.
+// .allocation is the share to hold (0–100) after its no-trade band, leaning with how fast
+// dollar candles fill; .target is before the band; .universal the share that grew most lately;
+// .best the fixed share that grew most over its memory.
 strategy({
   name: 'Ride the compass',
-  inputs: { memory: 90, cost: 10 },
+  inputs: { cost: 10 },
   onBar({ use, inputs }) {
-    const compass = use('Growth Compass', { memory: inputs.memory, cost: inputs.cost });
+    const compass = use('Growth Compass', { cost: inputs.cost });
     if (Number.isFinite(compass.allocation)) return compass.allocation / 100;
   },
 });
