@@ -239,3 +239,19 @@ describe('Growth Compass indicator', () => {
     for (const v of out.universal.filter(Number.isFinite)) expect(v).toBeLessThanOrEqual(100);
   });
 });
+
+describe('Growth Compass on the chart', () => {
+  it('draws only the hold line until extras are turned on', async () => {
+    const { indicatorDef, createIndicator, outputShown, sanitizeIndicators } = await import('./indicators');
+    const def = indicatorDef('compass')!;
+    const item = createIndicator('compass');
+    expect(def.outputs.filter((output) => outputShown(def, item, output.key)).map((output) => output.key)).toEqual(['allocation']);
+    expect(def.outputs.every((output) => output.hint)).toBe(true);
+    expect(def.howTo?.length).toBeGreaterThan(2);
+    const withExtra = { ...item, shown: { universal: true } };
+    expect(outputShown(def, withExtra, 'universal')).toBe(true);
+    const [restored] = sanitizeIndicators([{ ...withExtra, shown: { universal: true, allocation: true, nope: true } }]);
+    expect(restored.shown).toEqual({ universal: true });
+    expect(sanitizeIndicators([item])[0].shown).toBeUndefined();
+  });
+});

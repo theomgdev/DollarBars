@@ -639,6 +639,14 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 }
 .param input[type='number']:focus { border-color: var(--accent); outline: none; }
 .ind-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ind-colors:has(.ind-hint) { flex-direction: column; align-items: stretch; gap: 8px; }
+.ind-output { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px 12px; }
+.ind-output.is-off .color-pick { opacity: 0.55; }
+.ind-hint { grid-column: 1 / -1; font-size: 0.76rem; color: var(--ink-3); line-height: 1.4; padding-left: 28px; }
+.ind-extra { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: var(--ink-2); cursor: pointer; }
+.ind-howto { font-size: 0.8rem; color: var(--ink-2); line-height: 1.45; }
+.ind-howto-title { display: block; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+.ind-howto ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
 .color-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--ink-2); cursor: pointer; }
 .color-pick input { width: 22px; height: 22px; padding: 0; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: none; cursor: pointer; }
 .color-pick input::-webkit-color-swatch-wrapper { padding: 2px; }

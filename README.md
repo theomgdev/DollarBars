@@ -135,8 +135,9 @@ this market for the fastest long-run growth, after trading costs?**
   known, and reads the money clock: how fast each dollar candle fills against its usual pace. As candles close it
   learns, by Online Newton Step on log growth, how far to lean in when money rushes in and lean out when it dries up.
   It trades through the growth-optimal no-trade band for your cost, and holds exactly 50% until it has seen 20 days.
-- **On the chart** (`I` → Allocation): the share held (bold), its target before the band (thin), the universal
-  reading (the fixed share that grew most lately, grey) and the best fixed share of the memory (dots).
+- **On the chart** (`I` → Allocation): one line, the share to hold now, against a dotted 50%. Above 50% it holds more
+  because money is arriving faster than usual; below, less. Its settings explain how to read it, and three extra
+  lines (target, universal, best fixed) can be turned on there for comparison. Hover a value for what it means.
 - **For a basket** (`G`): a dial and the money clock's heartbeat for the chart's market, then the chart's market plus up
   to seven from your watchlist, mixed by how much each recipe grew (cash, equal and calm baskets, each market alone).
 - **In scripts:** `use('Growth Compass').allocation` (0–100), plus `.target`, `.universal` and `.best`. The editor

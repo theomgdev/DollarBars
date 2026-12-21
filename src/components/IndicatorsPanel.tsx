@@ -7,6 +7,7 @@ import {
   indicatorDef,
   indicatorLabel,
   normalizeParams,
+  outputShown,
   type IndicatorDef,
   type IndicatorInstance,
   type ParamDef,
@@ -100,7 +101,7 @@ function IndicatorRow({ item, def, open, onToggleOpen, onPatch, onRemove }: {
         <Switch on={item.visible} label={`Show ${label}`} onToggle={() => onPatch({ visible: !item.visible })} />
         <button type="button" className="ind-title" onClick={onToggleOpen} aria-expanded={open}>
           <span className="ind-swatches" aria-hidden="true">
-            {swatches.map((output) => <i key={output.key} style={{ background: item.colors[output.key] ?? output.color }} />)}
+            {swatches.filter((output) => outputShown(def, item, output.key)).map((output) => <i key={output.key} style={{ background: item.colors[output.key] ?? output.color }} />)}
           </span>
           <span className="ind-label">{label}</span>
           <span className="ind-where">{def.placement === 'price' ? 'on price' : 'own pane'}</span>
@@ -112,6 +113,12 @@ function IndicatorRow({ item, def, open, onToggleOpen, onPatch, onRemove }: {
       {open && (
         <div className="ind-body">
           <p className="ind-blurb"><b>{def.name}.</b> {def.blurb}</p>
+          {def.howTo && (
+            <div className="ind-howto">
+              <span className="ind-howto-title">How to read it</span>
+              <ul>{def.howTo.map((line) => <li key={line}>{line}</li>)}</ul>
+            </div>
+          )}
           {def.note && <p className="ind-note">{def.note}</p>}
           {def.params.length > 0 && (
             <div className="params">
@@ -126,16 +133,37 @@ function IndicatorRow({ item, def, open, onToggleOpen, onPatch, onRemove }: {
             </div>
           )}
           <div className="ind-colors">
-            {swatches.map((output) => (
-              <label key={output.key} className="color-pick">
-                <input
-                  type="color"
-                  value={item.colors[output.key] ?? output.color}
-                  onChange={(event) => onPatch({ colors: { ...item.colors, [output.key]: event.target.value } })}
-                />
-                <span>{output.label}</span>
-              </label>
-            ))}
+            {swatches.map((output) => {
+              const on = outputShown(def, item, output.key);
+              return (
+                <div key={output.key} className={`ind-output${on ? '' : ' is-off'}`}>
+                  <label className="color-pick" title={output.hint}>
+                    <input
+                      type="color"
+                      value={item.colors[output.key] ?? output.color}
+                      onChange={(event) => onPatch({ colors: { ...item.colors, [output.key]: event.target.value } })}
+                    />
+                    <span>{output.label}</span>
+                  </label>
+                  {output.extra && (
+                    <label className="ind-extra">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => {
+                          const next = { ...(item.shown ?? {}) };
+                          if (on) delete next[output.key];
+                          else next[output.key] = true;
+                          onPatch({ shown: next });
+                        }}
+                      />
+                      Show
+                    </label>
+                  )}
+                  {output.hint && <span className="ind-hint">{output.hint}</span>}
+                </div>
+              );
+            })}
             {changed && <button type="button" className="text-button ind-defaults" onClick={() => onPatch({ params: defaults })}>Default settings</button>}
           </div>
         </div>

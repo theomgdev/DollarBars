@@ -113,8 +113,9 @@ düşüldükten sonra en hızlı büyüme için paranızın ne kadarı bu piyasa
   Sonra para saatini okur: her para mumunun her zamanki hızına göre ne kadar hızlı dolduğunu. Mumlar kapandıkça, log
   büyüme üzerinde Online Newton Step ile, para hücum ederken ne kadar eğilmesi, para çekilirken ne kadar geri çekilmesi
   gerektiğini öğrenir. Maliyetinize göre en iyi işlem yapmama bandından işlem yapar; 20 günlük mum görene kadar tam %50 tutar.
-- **Grafikte** (`I` → Allocation): tutulan pay (kalın), bant öncesi hedef (ince), evrensel okuma (son dönemde en çok
-  büyüyen sabit pay, gri) ve hafıza süresince en iyi sabit pay (noktalar).
+- **Grafikte** (`I` → Allocation): tek çizgi, şu an tutulacak pay; noktalı çizgi %50. %50'nin üstünde para her
+  zamankinden hızlı geldiği için daha çok, altında daha az tutar. Ayarlarında nasıl okunacağı yazar; karşılaştırmak
+  isteyen üç ek çizgiyi (hedef, evrensel, en iyi sabit) oradan açabilir. Bir değerin üstüne gelince ne olduğu görünür.
 - **Sepet için** (`G`): grafiğin piyasası için kadran ve para saatinin kalp atışı; ardından grafiğin piyasası ve izleme
   listenizden en fazla yedi piyasa, her tarifin ne kadar büyüdüğüne göre karıştırılır (nakit, eşit ve sakin sepetler,
   her piyasa tek başına).

@@ -30,6 +30,10 @@ export interface OutputDef {
   style: 'line' | 'dots' | 'histogram';
   color: string;
   width?: 1 | 2 | 3;
+  /** What this line or mark is, in plain words; shown on hover and in the settings. */
+  hint?: string;
+  /** Off until the user turns it on, so the chart shows only what most people act on. */
+  extra?: boolean;
 }
 
 /** share: a part of the whole, 0–100, shown as "45%" without a sign. */
@@ -46,6 +50,8 @@ export interface IndicatorDef {
   blurb: string;
   /** Shown when the indicator reads differently on dollar candles than on time candles. */
   note?: string;
+  /** "How to read it": short plain lines shown in the settings. */
+  howTo?: string[];
   params: ParamDef[];
   outputs: OutputDef[];
   levels?: number[];
@@ -61,6 +67,15 @@ export interface IndicatorInstance {
   params: Record<string, number>;
   visible: boolean;
   colors: Record<string, string>;
+  /** Extra outputs the user turned on (see OutputDef.extra). */
+  shown?: Record<string, boolean>;
+}
+
+/** Whether an output is drawn: main outputs always, extras only once turned on. */
+export function outputShown(def: IndicatorDef, instance: IndicatorInstance, key: string): boolean {
+  const output = def.outputs.find((item) => item.key === key);
+  if (!output) return false;
+  return !output.extra || instance.shown?.[key] === true;
 }
 
 export interface ComputedIndicator {
@@ -200,18 +215,25 @@ const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume ba
 export const INDICATORS: IndicatorDef[] = [
   {
     id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share',
-    blurb: 'How much of your money to hold in this market for the fastest long-run growth after costs. The bold line leans away from 50% as dollar candles fill faster or slower than usual; the thin line is the universal reading (the share that grew most lately); the dots, the best fixed share of the memory.',
+    blurb: 'How much of your money to hold in this market, from 0% (all cash) to 100%. It starts at 50% and leans in when dollar candles fill faster than usual, out when they fill slower.',
     note: 'Reads the money clock: how fast each dollar candle fills. It holds 50% until it has 20 days of candles, so load 30 or 90 days. Tested out of sample on 43 Binance markets; a research tool, not financial advice.',
+    howTo: [
+      'The line is the share to hold now. The dotted middle is 50%, the starting point.',
+      'Above 50%: money is arriving faster than usual, so it holds more. Below 50%: slower, so it holds less.',
+      'Watch the direction and how far it is from 50%, not small wiggles: it only trades when the gap is worth the cost.',
+      'It does not call tops or bottoms and cannot see the future. Its edge in tests was small and showed over years, not days.',
+      'Extra lines (target, universal, best fixed) are off; turn them on below if you want to compare.',
+    ],
     params: [
       p('max', 'Most to hold %', 100, 10, 100, 5),
       p('memory', 'Universal memory (days)', 90, 7, 365),
       p('cost', 'Cost per trade (bp)', 10, 0, 100),
     ],
     outputs: [
-      line('allocation', 'Hold', TEAL, 2),
-      line('target', 'Target', TEAL, 1),
-      line('universal', 'Universal', SLATE, 1),
-      { key: 'best', label: 'Best fixed', style: 'dots', color: MUSTARD },
+      { ...line('allocation', 'Hold', TEAL, 2), hint: 'Share of your money to hold in this market now' },
+      { ...line('target', 'Target', TEAL, 1), hint: 'Where it would like to be; Hold follows it only when the gap is worth a trade', extra: true },
+      { ...line('universal', 'Universal', SLATE, 1), hint: 'A second opinion: the share that grew most over the memory window', extra: true },
+      { key: 'best', label: 'Best fixed', style: 'dots', color: MUSTARD, hint: 'With hindsight, the single fixed share that would have grown most so far', extra: true },
     ],
     levels: [0, 50, 100], range: [0, 100],
     compute: (bars, { max, memory, cost }) => {
@@ -662,7 +684,7 @@ export function sanitizeIndicators(raw: unknown): IndicatorInstance[] {
   const seen = new Set<string>();
   return raw.flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
-    const { uid, type, params, visible, colors } = item as Partial<IndicatorInstance>;
+    const { uid, type, params, visible, colors, shown } = item as Partial<IndicatorInstance>;
     const def = typeof type === 'string' ? BY_ID.get(type) : undefined;
     if (!def || typeof uid !== 'string' || seen.has(uid)) return [];
     seen.add(uid);
@@ -670,7 +692,12 @@ export function sanitizeIndicators(raw: unknown): IndicatorInstance[] {
       const color = colors && typeof colors === 'object' ? (colors as Record<string, unknown>)[output.key] : undefined;
       return [output.key, typeof color === 'string' && HEX.test(color) ? color : output.color];
     }));
-    return [{ uid, type: def.id, params: normalizeParams(def, params as Record<string, unknown>), visible: visible !== false, colors: cleanColors }];
+    const cleanShown = Object.fromEntries(def.outputs
+      .filter((output) => output.extra && shown && typeof shown === 'object' && (shown as Record<string, unknown>)[output.key] === true)
+      .map((output) => [output.key, true]));
+    const clean: IndicatorInstance = { uid, type: def.id, params: normalizeParams(def, params as Record<string, unknown>), visible: visible !== false, colors: cleanColors };
+    if (Object.keys(cleanShown).length) clean.shown = cleanShown;
+    return [clean];
   });
 }
 

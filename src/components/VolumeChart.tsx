@@ -16,7 +16,7 @@ import {
   type Time,
 } from 'lightweight-charts';
 import type { DollarBar } from '../domain/types';
-import type { ComputedIndicator, OutputDef } from '../domain/indicators';
+import { outputShown, type ComputedIndicator, type OutputDef } from '../domain/indicators';
 import { dayKey, formatClock, formatDateTime, formatDay, formatIndicatorValue, formatPercent, formatPrice, type TimeZoneMode } from '../domain/format';
 import { axisTimeToBucket, bucketToAxisTime } from './volumeAxis';
 import type { ChartPalette } from './theme';
@@ -157,7 +157,7 @@ export function VolumeChart({
   // What forces the panes and series to be rebuilt, what forces fresh data, and what only recolours.
   const structureKey = [
     showDuration ? 'duration' : '', decimals, palette.background, palette.up, palette.down, palette.crosshair,
-    ...indicators.map((item) => `${item.instance.uid}:${item.def.id}`),
+    ...indicators.map((item) => `${item.instance.uid}:${item.def.id}:${Object.keys(item.instance.shown ?? {}).sort().join(',')}`),
   ].join('|');
   const paramsKey = indicators.map((item) => `${item.instance.uid}:${item.label}`).join('|');
   const colorsKey = indicators.map((item) => JSON.stringify(item.instance.colors)).join('|');
@@ -412,7 +412,7 @@ export function VolumeChart({
       const format = priceFormatFor(def.format, places);
       const range = def.range;
       const autoscaleInfoProvider = range ? () => ({ priceRange: { minValue: range[0], maxValue: range[1] } }) : undefined;
-      const outputs = def.outputs.map((output) => {
+      const outputs = def.outputs.filter((output) => outputShown(def, instance, output.key)).map((output) => {
         const color = instance.colors[output.key] ?? output.color;
         const series: AnySeries = output.style === 'histogram'
           ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, base: 0, priceFormat: format, autoscaleInfoProvider }, index)
@@ -628,10 +628,11 @@ export function VolumeChart({
     >
       <span className="legend-name">{item.label}</span>
       {/* Lines first, the histogram's uncoloured reading last. */}
-      {[...item.def.outputs].sort((a, b) => Number(a.style === 'histogram') - Number(b.style === 'histogram')).map((output) => (
+      {item.def.outputs.filter((output) => outputShown(item.def, item.instance, output.key)).sort((a, b) => Number(a.style === 'histogram') - Number(b.style === 'histogram')).map((output) => (
         <span
           key={output.key}
           className="legend-value"
+          title={output.hint ? `${output.label}: ${output.hint}` : output.label}
           style={{ color: output.style === 'histogram' ? undefined : item.instance.colors[output.key] ?? output.color }}
         >
           {formatIndicatorValue(item.series[output.key]?.[focus], item.def.format, decimals)}
