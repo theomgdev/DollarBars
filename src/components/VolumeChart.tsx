@@ -121,6 +121,17 @@ function priceFormatFor(format: ComputedIndicator['def']['format'], decimals: nu
   return { type: 'custom', minMove: 10 ** -places, formatter: (value: number) => formatPrice(value, places) };
 }
 
+/** A colour at the given opacity (hex or rgb[a] in, rgba out). */
+function tint(color: string, opacity: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
+  }
+  const parts = /rgba?\(([^)]+)\)/i.exec(color)?.[1].split(',').map((part) => part.trim());
+  return parts && parts.length >= 3 ? `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${opacity})` : color;
+}
+
 const LINE_STYLES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
 
 export function VolumeChart({
@@ -572,10 +583,13 @@ export function VolumeChart({
       try { series.removePriceLine(line); } catch { /* the series is gone already */ }
       lines.delete(series);
     }
+    // Quieter than the live labels: a pale tint of the line's colour with the value in that colour,
+    // so the latest values stay the strong ones and the hovered ones read as secondary.
     for (const [series, { value, color }] of wanted) {
+      const style = { price: value, color, axisLabelColor: tint(color, 0.22), axisLabelTextColor: color };
       const line = lines.get(series);
-      if (line) line.applyOptions({ price: value, color, axisLabelColor: color });
-      else lines.set(series, series.createPriceLine({ price: value, color, axisLabelColor: color, lineVisible: false, axisLabelVisible: true, title: '' }));
+      if (line) line.applyOptions(style);
+      else lines.set(series, series.createPriceLine({ ...style, lineVisible: false, axisLabelVisible: true, title: '' }));
     }
   }, [hoverIndex, hoverValues, bars, indicators, palette, structureKey]);
 
