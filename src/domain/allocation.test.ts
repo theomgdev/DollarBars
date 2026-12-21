@@ -255,3 +255,12 @@ describe('Growth Compass on the chart', () => {
     expect(sanitizeIndicators([item])[0].shown).toBeUndefined();
   });
 });
+
+describe('Growth Compass label', () => {
+  it('shows settings only once they differ from the defaults', async () => {
+    const { indicatorDef, indicatorLabel } = await import('./indicators');
+    const def = indicatorDef('compass')!;
+    expect(indicatorLabel(def, { max: 100, memory: 90, cost: 10 })).toBe('Compass');
+    expect(indicatorLabel(def, { max: 50, memory: 90, cost: 10 })).toBe('Compass 50 90 10');
+  });
+});

@@ -52,6 +52,8 @@ export interface IndicatorDef {
   note?: string;
   /** "How to read it": short plain lines shown in the settings. */
   howTo?: string[];
+  /** Leave the parameters out of the label while they are the defaults (they mean little at a glance). */
+  quietParams?: boolean;
   params: ParamDef[];
   outputs: OutputDef[];
   levels?: number[];
@@ -214,7 +216,7 @@ const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume ba
 
 export const INDICATORS: IndicatorDef[] = [
   {
-    id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share',
+    id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share', quietParams: true,
     blurb: 'How much of your money to hold in this market, from 0% (all cash) to 100%. It starts at 50% and leans in when dollar candles fill faster than usual, out when they fill slower.',
     note: 'Reads the money clock: how fast each dollar candle fills. It holds 50% until it has 20 days of candles, so load 30 or 90 days. Tested out of sample on 43 Binance markets; a research tool, not financial advice.',
     howTo: [
@@ -709,6 +711,7 @@ export const DEFAULT_INDICATORS: IndicatorInstance[] = [
 const trim = (value: number) => String(Number(value.toFixed(4)));
 
 export function indicatorLabel(def: IndicatorDef, params: Record<string, number>): string {
+  if (def.quietParams && def.params.every((param) => (params[param.key] ?? param.default) === param.default)) return def.short;
   const values = def.params.map((param) => trim(params[param.key] ?? param.default));
   return values.length ? `${def.short} ${values.join(' ')}` : def.short;
 }
