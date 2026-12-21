@@ -121,15 +121,23 @@ function priceFormatFor(format: ComputedIndicator['def']['format'], decimals: nu
   return { type: 'custom', minMove: 10 ** -places, formatter: (value: number) => formatPrice(value, places) };
 }
 
-/** A colour at the given opacity (hex or rgb[a] in, rgba out). */
-function tint(color: string, opacity: number): string {
+function rgbOf(color: string): [number, number, number] | undefined {
   const hex = /^#([0-9a-f]{6})$/i.exec(color);
   if (hex) {
     const n = parseInt(hex[1], 16);
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  const parts = /rgba?\(([^)]+)\)/i.exec(color)?.[1].split(',').map((part) => part.trim());
-  return parts && parts.length >= 3 ? `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${opacity})` : color;
+  const parts = /rgba?\(([^)]+)\)/i.exec(color)?.[1].split(',').map((part) => Number(part.trim()));
+  return parts && parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite) ? [parts[0], parts[1], parts[2]] : undefined;
+}
+
+/** An opaque colour `share` of the way from the background to `color`. */
+function blend(color: string, background: string, share: number): string {
+  const a = rgbOf(color);
+  const b = rgbOf(background);
+  if (!a || !b) return color;
+  const mix = (i: number) => Math.round(b[i] + (a[i] - b[i]) * share);
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
 }
 
 const LINE_STYLES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
@@ -583,10 +591,11 @@ export function VolumeChart({
       try { series.removePriceLine(line); } catch { /* the series is gone already */ }
       lines.delete(series);
     }
-    // Quieter than the live labels: a pale tint of the line's colour with the value in that colour,
-    // so the latest values stay the strong ones and the hovered ones read as secondary.
+    // Quieter than the live labels: a pale tint of the line's colour with muted text, so the latest
+    // values stay the strong ones and the hovered ones read as secondary. (The axis ignores alpha,
+    // so the tint is mixed with the background here.)
     for (const [series, { value, color }] of wanted) {
-      const style = { price: value, color, axisLabelColor: tint(color, 0.22), axisLabelTextColor: color };
+      const style = { price: value, color, axisLabelColor: blend(color, palette.background, 0.3), axisLabelTextColor: palette.text };
       const line = lines.get(series);
       if (line) line.applyOptions(style);
       else lines.set(series, series.createPriceLine({ ...style, lineVisible: false, axisLabelVisible: true, title: '' }));
