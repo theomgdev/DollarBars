@@ -43,6 +43,10 @@ export interface LiquidityOptions {
   rows?: number;
   /** Share of each candle laid over its body rather than its whole range. */
   bodyShare?: number;
+  /** Share laid over the wicks only (the prices traded through and given back), split by wick length. */
+  wickShare?: number;
+  /** Share laid at the tips of the wicks (their outer third), where price was turned away. */
+  tipShare?: number;
 }
 
 export interface LiquidityGrid {
@@ -106,6 +110,9 @@ function spread(column: Float32Array, low: number, step: number, from: number, t
 export function liquidityGrid(bars: readonly LiquidityBar[], options: LiquidityOptions): LiquidityGrid {
   const rows = Math.max(16, Math.min(400, Math.round(options.rows ?? 160)));
   const bodyShare = Math.min(1, Math.max(0, options.bodyShare ?? 0.5));
+  const wickShare = Math.min(1 - bodyShare, Math.max(0, options.wickShare ?? 0));
+  const tipShare = Math.min(1 - bodyShare - wickShare, Math.max(0, options.tipShare ?? 0));
+  const rangeShare = 1 - bodyShare - wickShare - tipShare;
   const n = bars.length;
   let low = Infinity;
   let high = -Infinity;
@@ -136,8 +143,20 @@ export function liquidityGrid(bars: readonly LiquidityBar[], options: LiquidityO
     const weight = options.weightOf ? options.weightOf(bar, i) : 1;
     add.fill(0);
     if (weight > 0) {
-      spread(add, low, step, bar.low, bar.high, (1 - bodyShare) * weight);
-      spread(add, low, step, Math.min(bar.open, bar.close), Math.max(bar.open, bar.close), bodyShare * weight);
+      const top = Math.max(bar.open, bar.close);
+      const bottom = Math.min(bar.open, bar.close);
+      if (rangeShare > 0) spread(add, low, step, bar.low, bar.high, rangeShare * weight);
+      if (bodyShare > 0) spread(add, low, step, bottom, top, bodyShare * weight);
+      const upper = bar.high - top;
+      const lower = bottom - bar.low;
+      const wicks = upper + lower;
+      for (const [share, from] of [[wickShare, 0], [tipShare, 2 / 3]] as const) {
+        if (share <= 0) continue;
+        // No wicks: the money stays on the range.
+        if (wicks <= 0) { spread(add, low, step, bar.low, bar.high, share * weight); continue; }
+        if (upper > 0) spread(add, low, step, top + upper * from, bar.high, (share * weight * upper) / wicks);
+        if (lower > 0) spread(add, low, step, bar.low, bottom - lower * from, (share * weight * lower) / wicks);
+      }
     }
     if (consume > 0) {
       touched.fill(0);

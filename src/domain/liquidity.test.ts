@@ -53,6 +53,17 @@ describe('liquidity map', () => {
     expect(used.cells[last + row]).toBeLessThan(kept.cells[last + row]);
   });
 
+  it('can lay money on the wicks only, leaving the body empty', () => {
+    // Body 100–110, wicks down to 90 and up to 120.
+    const bars = [{ open: 100, high: 120, low: 90, close: 110, time: 0 }];
+    const grid = liquidityGrid(bars, { halfLifeDays: 7, rows: 60, bodyShare: 0, wickShare: 1 });
+    expect(grid.cells[rowAt(grid, 105)]).toBe(0);
+    expect(grid.cells[rowAt(grid, 95)]).toBeGreaterThan(0);
+    expect(grid.cells[rowAt(grid, 115)]).toBeGreaterThan(0);
+    const total = grid.cells.reduce((a, b) => a + b, 0);
+    expect(total).toBeCloseTo(1, 4);
+  });
+
   it('finds the nearest dense band above and below the close', () => {
     const bars = [...flatBars(40, 100), ...flatBars(40, 140, 2 * DAY), ...flatBars(2, 120, 4 * DAY)];
     const grid = liquidityGrid(bars, { halfLifeDays: 30, rows: 80 });

@@ -149,3 +149,38 @@ npx vite-node research/liquidity/speed.ts -- <klasör>[,<klasör>] ["varyant,var
 npx vite-node research/liquidity/robust.ts -- <klasör>[,<klasör>] [hafıza:erime,...]
 npx vite-node research/liquidity/roles.ts -- <klasör>[,<klasör>]
 ```
+
+## 4. tur: gövdeler mi iğneler mi?
+
+Cahit'in sorusu: mumun içinde, sonra fiyatı tutan para nerede durur? `wicks.ts` her mumun parasını farklı paylarla tüm
+aralığa, gövdeye, iğnelere (işlem görüp geri verilen fiyatlar) ya da iğnelerin dış üçte birine yayar; `rejection.ts`
+çoğunlukla iğnelerle kurulmuş bir bandın ya da bugünkü fiyata bakan iğnelerle (fiyatın daha önce oradan geri çevrildiği)
+kurulmuş bir bandın daha iyi tutup tutmadığına bakar. Geri kalan her şey yayındaki varsayılandır.
+
+| Mumun parası nereye | İlk 21 | Yeni 22 |
+|---|---|---|
+| Yalnız tüm aralık | +6.1 (21/21) | +3.6 (19/22; 2020–22 +4.1, 2023–26 +3.3) |
+| **Yarı aralık, yarı gövde (varsayılan)** | **+5.9 (21/21)** | **+3.5 (19/22; +4.3, +3.0)** |
+| Aralık 75, gövde 25 | +5.9 (21/21) | |
+| Aralık 50 iğne 50 / gövde 50 iğne 50 / gövde 40 aralık 40 uç 20 | +5.8 / +5.7 / +5.8 | |
+| Aralık 25, gövde 75 | +5.5 (19/21) | |
+| Yalnız gövde | +5.3 (19/21) | +3.3 (18/22) |
+| Yalnız iğneler | +5.1 (19/21) | +3.1 (19/22) |
+| Yalnız iğne uçları | +4.4 (18/21) | |
+
+Gövde ve iğne aşağı yukarı aynı bilgiyi taşıyor; ikisi de tek başına bütün mum kadar iyi değil ve iğne uçları en zayıf
+yer. Bir dolar mumunun parası gerçekten işlem gördüğü bütün fiyatlara yayılı. Yalnız tüm aralık, yeni koşudan önce şu
+kuralla aday yazıldı: toplamda, iki dönemde de ve en az aynı sayıda piyasada varsayılanı geçerse yerine geçsin. Toplamda
+berabere kaldı (+3.6'ya karşı +3.5) ve 2020–22'de kaybetti; varsayılan kaldı.
+
+| Okuma (üst üçte bir eksi alt üçte bir, tutma oranı) | İlk 21 | Yeni 22 |
+|---|---|---|
+| Çoğunlukla iğnelerle kurulmuş bant | +0.2 (12/21) | +0.5 (13/22) |
+| Şimdiki fiyata bakan iğnelerle kurulmuş bant | −0.5 (10/21) | −0.6 (9/22) |
+
+Burada iğne kendi başına bir sinyal değil: fiyatın bir seviyeden bir kez geri dönmesi, tekrar döneceğini söylemiyor.
+
+```
+npx vite-node research/liquidity/wicks.ts -- <klasör>[,<klasör>] ["varyant,varyant"]
+npx vite-node research/liquidity/rejection.ts -- <klasör>[,<klasör>]
+```

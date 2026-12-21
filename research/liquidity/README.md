@@ -143,3 +143,38 @@ npx vite-node research/liquidity/speed.ts -- <dir>[,<dir>] ["variant,variant"]
 npx vite-node research/liquidity/robust.ts -- <dir>[,<dir>] [memory:consume,...]
 npx vite-node research/liquidity/roles.ts -- <dir>[,<dir>]
 ```
+
+## Round 4: bodies or wicks?
+
+Cahit's question: where in a candle does the money that later holds price sit? `wicks.ts` lays each candle's money over
+its whole range, its body, its wicks (the prices traded and given back) or the outer third of its wicks in different
+shares; `rejection.ts` asks whether a band built mostly by wicks, or by wicks pointing at today's price (price turned away
+from there before), holds better. Everything else is the shipped default.
+
+| Where a candle's money goes | First 21 | Fresh 22 |
+|---|---|---|
+| Whole range only | +6.1 (21/21) | +3.6 (19/22; 2020–22 +4.1, 2023–26 +3.3) |
+| **Half range, half body (default)** | **+5.9 (21/21)** | **+3.5 (19/22; +4.3, +3.0)** |
+| Range 75, body 25 | +5.9 (21/21) | |
+| Range 50, wicks 50 / body 50, wicks 50 / body 40, range 40, tips 20 | +5.8 / +5.7 / +5.8 | |
+| Range 25, body 75 | +5.5 (19/21) | |
+| Body only | +5.3 (19/21) | +3.3 (18/22) |
+| Wicks only | +5.1 (19/21) | +3.1 (19/22) |
+| Wick tips only | +4.4 (18/21) | |
+
+Bodies and wicks carry about the same information; neither alone is as good as the whole candle, and the tips of the
+wicks are the weakest place. The money of a dollar candle really is spread over all the prices it traded. Whole range only
+was written down as the replacement before the fresh run if it beat the default overall, in both periods and in at least
+as many markets; it tied overall (+3.6 vs +3.5) and lost in 2020–22, so the default stays.
+
+| Reading (top third minus bottom third, held rate) | First 21 | Fresh 22 |
+|---|---|---|
+| Band built mostly by wicks | +0.2 (12/21) | +0.5 (13/22) |
+| Band built by wicks pointing at the price now | −0.5 (10/21) | −0.6 (9/22) |
+
+A wick is not a signal of its own here: price turned away from a level once says nothing about whether it will again.
+
+```
+npx vite-node research/liquidity/wicks.ts -- <dir>[,<dir>] ["variant,variant"]
+npx vite-node research/liquidity/rejection.ts -- <dir>[,<dir>]
+```
