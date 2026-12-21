@@ -88,3 +88,58 @@ npx vite-node research/liquidity/levels.ts -- <dir>[,<dir>] 2,7,30
 npx vite-node research/liquidity/fade.ts -- <dir>[,<dir>] ["variant,variant"]
 npx vite-node research/liquidity/sides.ts -- <dir>[,<dir>]
 ```
+
+## Round 3: fill time, a money clock, robust settings, buyers and sellers again
+
+Cahit's idea: a candle that filled in minutes is a crowd acting at once, so the money behind it should be stronger and
+its trace on the map heavier; a candle that took hours is scattered, doubtful money. `harness.ts` holds the shared test,
+`speed.ts` scales each candle's weight (or the fade clock), `robust.ts` sweeps the settings, `roles.ts` revisits who built
+a band using real taker buy volume and fill speed. Everything else is the shipped default (patience 3 days, 20% used).
+
+| Way of building the map | First 21 | Fresh 22 |
+|---|---|---|
+| **Equal weights (default)** | **+5.9 (21/21)** | **+3.5 (19/22)** |
+| Faster candles count more (speed^0.5) | +4.7 (18/21) | +3.1 (17/22) |
+| Faster candles count more (speed^1) | +3.0 (16/21) | |
+| Slower candles count more | +4.6 (21/21) | +3.2 (17/22) |
+| Money clock (fade with money traded, not hours) | +5.1 (20/21) | +2.6 (18/22) |
+| Half money clock | +5.6 (20/21) | |
+| Bigger average trade counts more | +5.2 (20/21) | |
+| Fast fill with a small move counts more (effort vs result) | +4.3 (18/21) | |
+| One-sided aggressive flow counts more | +5.3 (20/21) | |
+| Aggressive buyer money counts twice | +5.7 (21/21) | |
+
+Speed reads as aggression, not resting orders: a fast candle is often money running through a thin book, and those
+prices do not hold better later. Each dollar candle is the same money, and counting it the same works best. The wall
+clock beats the money clock, which fits the patience idea: people give up with hours and days, not with turnover.
+
+**Settings sweep.** Score by memory (days) and share used up on return, patience fade:
+
+| Memory | 0% | 10% | 20% | 30% | 50% | (first 21 / fresh 22) |
+|---|---|---|---|---|---|---|
+| 1 | +4.9 / +2.1 | +6.1 / +3.3 | +6.0 / +3.4 | +6.3 / +2.8 | +5.5 / +2.6 | |
+| 2 | +3.9 / +1.9 | +5.8 / +3.5 | +5.9 / +3.9 | +5.7 / +2.8 | +5.2 / +2.6 | |
+| **3** | +3.5 / +2.2 | +5.5 / +3.5 | **+5.9 / +3.5** | +5.3 / +2.9 | +4.9 / +2.6 | |
+| 5 | +3.4 / +2.3 | +5.3 / +3.6 | +5.4 / +3.6 | +5.2 / +3.3 | +4.6 / +2.7 | |
+| 7 | +2.9 / +2.2 | +5.3 / +3.7 | +5.4 / +3.5 | +5.1 / +3.3 | +4.5 / +2.8 | |
+| 14 | +2.5 / +2.6 | +4.8 / +3.7 | +4.8 / +3.6 | +4.7 / +3.4 | +3.9 / +2.6 | |
+
+Using up some money on return matters most (0% is worst everywhere); 10–20% is the sweet spot on both sets and memory
+from 2 to 7 days barely matters. The default sits inside that flat area, so it was kept.
+
+**Who built a band.** Dense rows split into thirds per market by a money-weighted reading of their builders:
+
+| Reading (top third minus bottom third, held rate) | First 21 | Fresh 22 |
+|---|---|---|
+| Builders now at a loss (buyers above price, sellers below) | +0.0 (13/21) | +1.1 (13/22) |
+| Built by fast candles | +0.2 (12/21) | −0.3 (9/22) |
+| Built by aggressive buyers | +2.8 (15/21) | +0.1 (8/22) |
+
+The buyer reading was written down as a rule before the fresh run (pooled, above and below all > 0, 12 of 22 markets) and
+failed. None of the three is in the app.
+
+```
+npx vite-node research/liquidity/speed.ts -- <dir>[,<dir>] ["variant,variant"]
+npx vite-node research/liquidity/robust.ts -- <dir>[,<dir>] [memory:consume,...]
+npx vite-node research/liquidity/roles.ts -- <dir>[,<dir>]
+```

@@ -181,7 +181,10 @@ Thirteen fading rules were compared on 21 markets; the default was then checked 
 
 The gap is largest for bands far from the price (about 6 points) and now also shows near it. It is a map of where money
 met, not a buy or sell signal. An idea to split bands by whether buyers or sellers won there looked promising on the
-first 21 markets and did not hold on the fresh 22, so it is not in the app. Details:
+first 21 markets and did not hold on the fresh 22, so it is not in the app. Weighting candles by how fast they filled,
+fading on a "money clock" instead of the wall clock, and telling bands apart by aggressive buyers or sellers were tried
+next and all came out weaker than plain equal weights, on both sets. The default settings sit in the middle of a broad
+flat area (memory 2–7 days, 10–20% used up on return all score about the same), so they are not a lucky point. Details:
 [research/liquidity/README.md](research/liquidity/README.md).
 
 ### Scripts in one minute

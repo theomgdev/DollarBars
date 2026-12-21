@@ -159,7 +159,10 @@ döndü mü? 21 piyasada on üç solma kuralı karşılaştırıldı; varsayıla
 
 Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan) ve artık fiyata yakın da görülüyor. Paranın nerede buluştuğunu
 gösteren bir haritadır, al ya da sat sinyali değildir. Bantları alıcının mı satıcının mı kazandığına göre ayırma fikri
-ilk 21 piyasada umut verdi, yeni 22'de tutmadı; bu yüzden uygulamada yok. Ayrıntılar:
+ilk 21 piyasada umut verdi, yeni 22'de tutmadı; bu yüzden uygulamada yok. Ardından mumları dolma hızına göre
+ağırlıklandırmak, duvar saati yerine "para saati"yle soldurmak ve bantları agresif alıcı ya da satıcıya göre ayırmak
+denendi; hepsi iki veri setinde de düz eşit ağırlıktan zayıf çıktı. Varsayılan ayarlar geniş, düz bir bölgenin ortasında
+(2–7 gün hafıza, dönüşte %10–20 erime hemen hemen aynı puanı alıyor), yani şanslı bir nokta değil. Ayrıntılar:
 [research/liquidity/README_TR.md](research/liquidity/README_TR.md).
 
 ### Bir dakikada scriptler

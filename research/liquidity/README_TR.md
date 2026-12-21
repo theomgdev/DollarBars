@@ -93,3 +93,59 @@ npx vite-node research/liquidity/levels.ts -- <klasör>[,<klasör>] 2,7,30
 npx vite-node research/liquidity/fade.ts -- <klasör>[,<klasör>] ["varyant,varyant"]
 npx vite-node research/liquidity/sides.ts -- <klasör>[,<klasör>]
 ```
+
+## 3. tur: dolma süresi, para saati, sağlam ayarlar, yeniden alıcı ve satıcı
+
+Cahit'in fikri: dakikalar içinde dolan bir mum aynı anda davranan bir kalabalıktır, arkasındaki para daha güçlü ve
+haritadaki izi daha ağır olmalı; saatler süren bir mum dağınık, şüpheci paradır. `harness.ts` ortak testi tutar,
+`speed.ts` her mumun ağırlığını (ya da solma saatini) ölçekler, `robust.ts` ayarları tarar, `roles.ts` bandı kimin
+kurduğuna gerçek agresif alıcı hacmi ve dolma hızıyla yeniden bakar. Geri kalan her şey yayındaki varsayılandır (sabır
+3 gün, %20 erime).
+
+| Haritayı kurma yolu | İlk 21 | Yeni 22 |
+|---|---|---|
+| **Eşit ağırlık (varsayılan)** | **+5.9 (21/21)** | **+3.5 (19/22)** |
+| Hızlı mum daha çok sayılır (hız^0.5) | +4.7 (18/21) | +3.1 (17/22) |
+| Hızlı mum daha çok sayılır (hız^1) | +3.0 (16/21) | |
+| Yavaş mum daha çok sayılır | +4.6 (21/21) | +3.2 (17/22) |
+| Para saati (saatle değil işlem gören parayla solma) | +5.1 (20/21) | +2.6 (18/22) |
+| Yarım para saati | +5.6 (20/21) | |
+| Büyük ortalama işlem daha çok sayılır | +5.2 (20/21) | |
+| Hızlı dolup az oynayan mum daha çok sayılır (emek/sonuç) | +4.3 (18/21) | |
+| Tek yönlü agresif akış daha çok sayılır | +5.3 (20/21) | |
+| Agresif alıcı parası iki kat sayılır | +5.7 (21/21) | |
+
+Hız bekleyen emri değil saldırganlığı gösteriyor: hızlı mum çoğu zaman ince bir defterin içinden koşan paradır ve o
+fiyatlar sonra daha iyi tutmuyor. Her dolar mumu aynı paradır ve onu aynı saymak en iyisi. Duvar saati para saatini
+geçiyor; bu sabır fikrine uyuyor: insanlar ciro ile değil saat ve günle vazgeçiyor.
+
+**Ayar taraması.** Hafıza (gün) ve dönüşte eriyen pay, sabır solması:
+
+| Hafıza | %0 | %10 | %20 | %30 | %50 | (ilk 21 / yeni 22) |
+|---|---|---|---|---|---|---|
+| 1 | +4.9 / +2.1 | +6.1 / +3.3 | +6.0 / +3.4 | +6.3 / +2.8 | +5.5 / +2.6 | |
+| 2 | +3.9 / +1.9 | +5.8 / +3.5 | +5.9 / +3.9 | +5.7 / +2.8 | +5.2 / +2.6 | |
+| **3** | +3.5 / +2.2 | +5.5 / +3.5 | **+5.9 / +3.5** | +5.3 / +2.9 | +4.9 / +2.6 | |
+| 5 | +3.4 / +2.3 | +5.3 / +3.6 | +5.4 / +3.6 | +5.2 / +3.3 | +4.6 / +2.7 | |
+| 7 | +2.9 / +2.2 | +5.3 / +3.7 | +5.4 / +3.5 | +5.1 / +3.3 | +4.5 / +2.8 | |
+| 14 | +2.5 / +2.6 | +4.8 / +3.7 | +4.8 / +3.6 | +4.7 / +3.4 | +3.9 / +2.6 | |
+
+En çok fark, dönüşte paranın bir kısmının erimesinden geliyor (%0 her yerde en kötüsü); %10–20 iki sette de en iyi
+bölge, 2–7 gün hafıza neredeyse fark etmiyor. Varsayılan bu düz bölgenin içinde, o yüzden korundu.
+
+**Bandı kim kurdu.** Yoğun satırlar, kurucularının para ağırlıklı okumasına göre her piyasada üçe bölündü:
+
+| Okuma (üst üçte bir eksi alt üçte bir, tutma oranı) | İlk 21 | Yeni 22 |
+|---|---|---|
+| Kurucular şimdi zararda (fiyatın üstünde alıcı, altında satıcı) | +0.0 (13/21) | +1.1 (13/22) |
+| Hızlı mumlarla kurulmuş | +0.2 (12/21) | −0.3 (9/22) |
+| Agresif alıcılarla kurulmuş | +2.8 (15/21) | +0.1 (8/22) |
+
+Alıcı okuması yeni koşudan önce kural olarak yazıldı (toplam, üst ve alt hepsi > 0, 22 piyasanın 12'si) ve tutmadı.
+Üçü de uygulamada yok.
+
+```
+npx vite-node research/liquidity/speed.ts -- <klasör>[,<klasör>] ["varyant,varyant"]
+npx vite-node research/liquidity/robust.ts -- <klasör>[,<klasör>] [hafıza:erime,...]
+npx vite-node research/liquidity/roles.ts -- <klasör>[,<klasör>]
+```
