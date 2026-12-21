@@ -82,6 +82,12 @@ export interface FeedState {
 /** Headlines per market, for this visit. Nothing is stored: feeds are re-read when asked. */
 export const feeds = createStore<Record<string, FeedState>>({});
 
+/**
+ * The news moment the person picked, in the list or on the chart: its chart marker's id
+ * (`news:<headline>`, `news:evt:<event>` or `burst:<start>`) and its time.
+ */
+export const newsFocus = createStore<{ id: string; time: number } | null>(null);
+
 const running = new Map<string, AbortController>();
 
 export async function refreshNews(instrument: Instrument, settings: ProviderSettings): Promise<void> {

@@ -122,6 +122,13 @@ export function SettingsPanel({ settings, onChange, onReset, onClose }: Settings
               <small>Under the chart: how long each bar took to fill. Short and amber means a rush of trading.</small>
             </span>
           </label>
+          <label className="setting checkbox">
+            <input type="checkbox" checked={settings.hoverValues} onChange={(event) => onChange({ hoverValues: event.target.checked })} />
+            <span>
+              <span className="setting-label">Values under the pointer</span>
+              <small>While you hover a candle, the price axis also shows its close and each line’s value there, not only the latest.</small>
+            </span>
+          </label>
         </section>
 
         <section className="drawer-section">

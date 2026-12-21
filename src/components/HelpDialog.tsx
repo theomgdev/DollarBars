@@ -62,6 +62,13 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           against your watchlist. It learns from the history the chart has loaded, so 90 days reads best. A research
           tool, not financial advice.
         </p>
+        <h3>Liquidity Map</h3>
+        <p>
+          <b>Liquidity Map</b> (<kbd>I</kbd>, under Liquidity) shades the chart where money has changed hands. Each dollar
+          candle is laid over the prices it traded through and carried forward in time, fading over the memory you set.
+          Dark bands are where buyers and sellers kept meeting; light gaps are where price slid through. It is drawn from
+          dollar candles, not from an order book, and it is a map rather than a signal.
+        </p>
         <h3>News and flow</h3>
         <p>
           <b>News &amp; flow</b> measures what happened after each headline or event you note: the move, and how much faster

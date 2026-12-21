@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Instrument } from '../../domain/types';
 import type { ProviderSettings } from '../../data/providers/types';
 import { flowBursts, type Burst, type Impact } from '../../domain/impact';
 import { dayKey, formatClock, formatDateTime, formatDuration, formatNotional, formatPercent, pairLabel, type TimeZoneMode } from '../../domain/format';
 import { sourceFits } from '../../data/news';
 import { useNews, type ScoredEvent, type ScoredHeadline } from '../../hooks/useNews';
-import { addEvent, addSource, allSources, newsPrefs, refreshNews, removeEvent, removeSource, toggleSource, type FeedState } from '../../state/news';
+import { addEvent, addSource, allSources, newsFocus, newsPrefs, refreshNews, removeEvent, removeSource, toggleSource, type FeedState } from '../../state/news';
 import { useStore } from '../../state/store';
 import { activePaneView, revealTime, runtimes, workspace } from '../../state/workspace';
 import { Icon } from '../Icon';
@@ -51,10 +51,25 @@ function ImpactLine({ impact, waiting, outside }: { impact?: Impact; waiting?: b
   );
 }
 
-function HeadlineRow({ item, timeZone, onShow }: { item: ScoredHeadline; timeZone: TimeZoneMode; onShow: () => void }) {
+/** The picked row is marked and scrolled into view, also when it was picked on the chart. */
+function useSelectedRow(selected: boolean) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [selected]);
+  return ref;
+}
+
+function SelectableRow({ selected, className, children }: { selected: boolean; className: string; children: ReactNode }) {
+  const ref = useSelectedRow(selected);
+  return <li ref={ref} className={`${className}${selected ? ' is-selected' : ''}`}>{children}</li>;
+}
+
+function HeadlineRow({ item, timeZone, selected, onShow }: { item: ScoredHeadline; timeZone: TimeZoneMode; selected: boolean; onShow: () => void }) {
+  const ref = useSelectedRow(selected);
   return (
-    <li className={`news-row${item.names ? ' names' : ''}`}>
-      <button type="button" className="news-main" onClick={onShow} title="Show this moment on the chart" disabled={!item.impact}>
+    <li ref={ref} className={`news-row${item.names ? ' names' : ''}${selected ? ' is-selected' : ''}`}>
+      <button type="button" className="news-main" onClick={onShow} title="Show this moment on the chart" disabled={!item.impact} aria-current={selected || undefined}>
         <span className="news-meta">{when(item.time, timeZone)} · {item.source}</span>
         <span className="news-title">{item.title}</span>
       </button>
@@ -92,7 +107,18 @@ export default function NewsPanel({ settings, timeZone, onOpenSettings }: NewsPa
     return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
   }, [closed]);
 
-  const show = (time: number) => revealTime(time, view.id);
+  const focus = useStore(newsFocus);
+  const show = (id: string, time: number) => {
+    newsFocus.set({ id, time });
+    revealTime(time, view.id);
+  };
+  // A pick on the chart opens the list it belongs to.
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.id.startsWith('news:evt:')) setTab('events');
+    else if (focus.id.startsWith('burst:')) setTab('bursts');
+    else if (focus.id.startsWith('news:')) setTab('headlines');
+  }, [focus]);
   const horizonLabel = HORIZONS.find((item) => item.minutes === prefs.horizon)?.label ?? '1h';
 
   return (
@@ -126,12 +152,13 @@ export default function NewsPanel({ settings, timeZone, onOpenSettings }: NewsPa
           feed={feed}
           showSources={showSources}
           onToggleSources={() => setShowSources((value) => !value)}
+          selected={focus?.id}
           onShow={show}
           onOpenSettings={onOpenSettings}
         />
       )}
-      {tab === 'events' && <EventsView instrument={instrument} marketKey={key} timeZone={timeZone} events={events} onShow={show} />}
-      {tab === 'bursts' && <BurstsView bursts={bursts} headlines={headlines} events={events} minutesPerCandle={minutesPerCandle} timeZone={timeZone} onShow={show} />}
+      {tab === 'events' && <EventsView instrument={instrument} marketKey={key} timeZone={timeZone} events={events} selected={focus?.id} onShow={show} />}
+      {tab === 'bursts' && <BurstsView bursts={bursts} headlines={headlines} events={events} minutesPerCandle={minutesPerCandle} timeZone={timeZone} selected={focus?.id} onShow={show} />}
 
       <p className="news-note">
         Measured on this chart’s candles: the price move in the {horizonLabel} after each moment, and dollars traded in that time against
@@ -150,11 +177,12 @@ interface HeadlinesViewProps {
   feed?: FeedState;
   showSources: boolean;
   onToggleSources: () => void;
-  onShow: (time: number) => void;
+  selected?: string;
+  onShow: (id: string, time: number) => void;
   onOpenSettings?: () => void;
 }
 
-function HeadlinesView({ instrument, settings, timeZone, items, feed, showSources, onToggleSources, onShow, onOpenSettings }: HeadlinesViewProps) {
+function HeadlinesView({ instrument, settings, timeZone, items, feed, showSources, onToggleSources, selected, onShow, onOpenSettings }: HeadlinesViewProps) {
   const prefs = useStore(newsPrefs);
   const loading = feed?.loading ?? false;
   const errors = feed?.errors ?? [];
@@ -198,7 +226,7 @@ function HeadlinesView({ instrument, settings, timeZone, items, feed, showSource
         <p className="alert-empty">{loading ? 'Reading the feeds…' : feed?.at ? 'No headlines to show for this market.' : ''}</p>
       ) : (
         <ul className="news-list">
-          {items.map((item) => <HeadlineRow key={item.id} item={item} timeZone={timeZone} onShow={() => onShow(item.time)} />)}
+          {items.map((item) => <HeadlineRow key={item.id} item={item} timeZone={timeZone} selected={selected === `news:${item.id}`} onShow={() => onShow(`news:${item.id}`, item.time)} />)}
         </ul>
       )}
     </>
@@ -252,7 +280,7 @@ function toLocalInput(time: number): string {
   return date.toISOString().slice(0, 16);
 }
 
-function EventsView({ instrument, marketKey, timeZone, events, onShow }: { instrument: Instrument; marketKey: string; timeZone: TimeZoneMode; events: ScoredEvent[]; onShow: (time: number) => void }) {
+function EventsView({ instrument, marketKey, timeZone, events, selected, onShow }: { instrument: Instrument; marketKey: string; timeZone: TimeZoneMode; events: ScoredEvent[]; selected?: string; onShow: (id: string, time: number) => void }) {
   const [title, setTitle] = useState('');
   const [time, setTime] = useState(() => toLocalInput(Math.ceil(Date.now() / 3_600_000) * 3_600_000));
   const [everywhere, setEverywhere] = useState(false);
@@ -312,8 +340,8 @@ function EventsView({ instrument, marketKey, timeZone, events, onShow }: { instr
       {past.length > 0 && <h4 className="news-h">How they went</h4>}
       <ul className="news-list">
         {past.map((event) => (
-          <li key={event.id} className="news-row event">
-            <button type="button" className="news-main" onClick={() => onShow(event.time)} disabled={!event.impact} title="Show this moment on the chart">
+          <SelectableRow key={event.id} className="news-row event" selected={selected === `news:evt:${event.id}`}>
+            <button type="button" className="news-main" onClick={() => onShow(`news:evt:${event.id}`, event.time)} disabled={!event.impact} title="Show this moment on the chart" aria-current={selected === `news:evt:${event.id}` || undefined}>
               <span className="news-meta">{when(event.time, timeZone)}{event.key === '' ? ' · all markets' : ''}</span>
               <span className="news-title">{event.title}</span>
               {event.note && <span className="news-sub">You expected: {event.note}</span>}
@@ -322,7 +350,7 @@ function EventsView({ instrument, marketKey, timeZone, events, onShow }: { instr
               <ImpactLine impact={event.impact} waiting={event.waiting} outside="Before this chart’s window" />
               <button type="button" className="icon-button" onClick={() => removeEvent(event.id)} title="Remove event" aria-label={`Remove ${event.title}`}><Icon name="trash" /></button>
             </div>
-          </li>
+          </SelectableRow>
         ))}
       </ul>
       {events.length === 0 && <p className="alert-empty">Note what you expect to move the market. When the time comes you get a notice, and afterwards its measured effect.</p>}
@@ -330,13 +358,14 @@ function EventsView({ instrument, marketKey, timeZone, events, onShow }: { instr
   );
 }
 
-function BurstsView({ bursts, headlines, events, minutesPerCandle, timeZone, onShow }: {
+function BurstsView({ bursts, headlines, events, minutesPerCandle, timeZone, selected, onShow }: {
   bursts: Burst[];
   headlines: ScoredHeadline[];
   events: ScoredEvent[];
   minutesPerCandle: number;
   timeZone: TimeZoneMode;
-  onShow: (time: number) => void;
+  selected?: string;
+  onShow: (id: string, time: number) => void;
 }) {
   const usual = minutesPerCandle ? formatDuration(minutesPerCandle * 60_000) : '';
   const near = (burst: Burst) => {
@@ -356,8 +385,8 @@ function BurstsView({ bursts, headlines, events, minutesPerCandle, timeZone, onS
         {bursts.map((burst) => {
           const cause = near(burst);
           return (
-            <li key={burst.startTime} className={`news-row burst${cause ? '' : ' unexplained'}`}>
-              <button type="button" className="news-main" onClick={() => onShow(burst.startTime)} title="Show this moment on the chart">
+            <SelectableRow key={burst.startTime} className={`news-row burst${cause ? '' : ' unexplained'}`} selected={selected === `burst:${burst.startTime}`}>
+              <button type="button" className="news-main" onClick={() => onShow(`burst:${burst.startTime}`, burst.startTime)} title="Show this moment on the chart" aria-current={selected === `burst:${burst.startTime}` || undefined}>
                 <span className="news-meta">{when(burst.startTime, timeZone)} · {burst.candles} {burst.candles === 1 ? 'candle' : 'candles'} in {formatDuration(burst.minutes * 60_000)}</span>
                 <span className="news-title">{cause ?? 'No headline nearby'}</span>
               </button>
@@ -368,7 +397,7 @@ function BurstsView({ bursts, headlines, events, minutesPerCandle, timeZone, onS
                   <span>{formatNotional(burst.traded)}</span>
                 </span>
               </div>
-            </li>
+            </SelectableRow>
           );
         })}
       </ul>

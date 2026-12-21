@@ -109,14 +109,15 @@ is loaded and how much money each candle holds, and zoom in or out with the mous
 
 | Area | What it does | Where |
 |---|---|---|
-| Charts | 1, 2, 3 or 4 charts side by side, each with its own market, history and candle size. Optional linked crosshairs and "same market everywhere" | Layout menu, top right |
+| Charts | 1, 2, 3 or 4 charts side by side, each with its own market, history and candle size. Optional linked crosshairs and "same market everywhere". While you hover, the price axis shows the hovered candle's close and each line's value there | Layout menu, top right |
 | Growth Compass | How much of your money to hold for the fastest long-run growth after costs, leaning with how fast dollar candles fill, on one market (indicator) or a basket of the chart's market and your watchlist (panel). Tested on 43 Binance markets, 22 of them never used while building it | `I` → Allocation, `G` |
-| Indicators | 24 built-in studies (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
+| Liquidity Map | Shades the chart where money has changed hands: each dollar candle is laid over the prices it traded through and carried forward in time, so dark bands show where buyers and sellers kept meeting and light gaps where price slid through | `I` → Liquidity |
+| Indicators | 25 built-in studies (Growth Compass, Liquidity Map, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Several copies of one study can run at once | `I` |
 | Drawings | Trend line, ray, horizontal and vertical lines, box, Fibonacci, measure (move, time and money traded), anchored VWAP, notes. Drag, restyle, lock, hide; kept per market | Left rail, `Alt` + letter |
 | Paper trading | Pretend money at live prices: market, limit and stop orders, take profit and stop loss, fees, slippage and leverage you set. Orders sit on the chart and can be dragged. A journal keeps why you took each trade | `T` |
 | Scripts | Your own JavaScript indicators and strategies, run off the main thread. Scripts call each other as building blocks, trade one market or many, are tested on history with a full report, and can run live on paper as bots | `E` |
 | Alerts | Price crosses, rises to, falls to, touches a drawn line, or "money rushes in" (a candle filled faster than a set number of minutes). Browser notifications when allowed | `A` |
-| News and flow | Headlines from crypto and stock feeds plus GDELT world news, and events you add yourself. Each item gets the move after it and how much faster money arrived, ranked against that market's own ordinary moves. Bursts mark stretches where candles filled several times faster than usual | `N` |
+| News and flow | Headlines from crypto and stock feeds plus GDELT world news, and events you add yourself. Each item gets the move after it and how much faster money arrived, ranked against that market's own ordinary moves. Bursts mark stretches where candles filled several times faster than usual. The moment you pick is drawn larger and orange on the chart, and clicking a news mark on the chart picks its row | `N` |
 | Flow screener | Scans a list of markets for where money is arriving fastest right now, with the move and the bursts behind it | `S` |
 | Compare | Up to three other markets drawn under the chart as % change, read at the close of this chart's dollar candles, with how closely each moves in step | `C` |
 | Replay | Hides the future and steps through the past one candle at a time, or plays it at 1× to 10×. Buy, sell, flip and close along the way to practise; your calls are scored | `R`, then `Space`, `←` `→` |
@@ -155,6 +156,19 @@ Twelve engines were tried, including order-flow, liquidity-sweep, absorption and
 money clock's speed held up on fresh markets. The edge is small, mostly from 2023–26, and halves when the chart loads
 only 90 days. The full study, every engine that lost and the sources are in
 [research/allocation/README.md](research/allocation/README.md). It is a research tool, not financial advice.
+
+### Liquidity Map
+
+A dollar candle is a fixed slice of money, so the prices it traded through are where buyers and sellers met for that
+slice. The Liquidity Map lays every candle over its range (half over the whole high–low, half over the body) and carries
+it forward in time like a ray; older candles fade with a half-life you set (7 days by default). Where rays pile up the
+background darkens, so the chart shows at a glance where money keeps meeting and where price slid through quickly. To the
+right of the last candle, today's map is carried forward. It is drawn from dollar candles alone, not from an order book.
+
+Tested on the same 43 Binance markets as Growth Compass (90-day windows as the chart loads them, 2020–26): when price
+reached a dark band far from where it started (4–8 typical candle ranges away), it turned back first about 60% of the
+time, against about 55% for a light band at the same distance, on both market sets and in both 2020–22 and 2023–26. Near
+the price it made no difference, and it is not a buy or sell signal. Details: [research/liquidity/README.md](research/liquidity/README.md).
 
 ### Scripts in one minute
 

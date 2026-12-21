@@ -1,5 +1,6 @@
 import type { DollarBar } from './types';
 import { GrowthEngine, TempoCompass } from './allocation';
+import { liquidityGrid, liquidityLevels, type LiquidityGrid } from './liquidity';
 
 /**
  * Technical indicators, computed bar by bar on the dollar candles.
@@ -11,8 +12,8 @@ import { GrowthEngine, TempoCompass } from './allocation';
  */
 export type Values = number[];
 
-export type IndicatorGroup = 'Allocation' | 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
-export const INDICATOR_GROUPS: IndicatorGroup[] = ['Allocation', 'Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
+export type IndicatorGroup = 'Allocation' | 'Liquidity' | 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
+export const INDICATOR_GROUPS: IndicatorGroup[] = ['Allocation', 'Liquidity', 'Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
 
 export interface ParamDef {
   key: string;
@@ -61,6 +62,14 @@ export interface IndicatorDef {
   range?: [number, number];
   format: ValueFormat;
   compute: (bars: DollarBar[], params: Record<string, number>) => Record<string, Values>;
+  /** A price × time shading drawn behind the candles (the liquidity map). */
+  heat?: (bars: DollarBar[], params: Record<string, number>) => HeatShade;
+}
+
+export interface HeatShade {
+  grid: LiquidityGrid;
+  /** 0–1: how dark the densest cells get. */
+  strength: number;
 }
 
 export interface IndicatorInstance {
@@ -85,6 +94,7 @@ export interface ComputedIndicator {
   def: IndicatorDef;
   label: string;
   series: Record<string, Values>;
+  heat?: HeatShade;
 }
 
 /** Line colours chosen to read on both the dark and the light theme. */
@@ -212,6 +222,17 @@ const line = (key: string, label: string, color: string, width: 1 | 2 | 3 = 2): 
 
 // ── the catalogue ──────────────────────────────────────────────────────
 
+/** The map is needed twice per run (lines and shading); keep the last one. */
+let liquidityCache: { bars: DollarBar[]; length: number; last?: DollarBar; memory: number; grid: LiquidityGrid } | undefined;
+function liquidityFor(bars: DollarBar[], memory: number): LiquidityGrid {
+  const last = bars[bars.length - 1];
+  const hit = liquidityCache;
+  if (hit && hit.bars === bars && hit.length === bars.length && hit.last === last && hit.memory === memory) return hit.grid;
+  const grid = liquidityGrid(bars.map((bar) => ({ open: bar.open, high: bar.high, low: bar.low, close: bar.close, time: bar.endTime })), { halfLifeDays: memory });
+  liquidityCache = { bars, length: bars.length, last, memory, grid };
+  return grid;
+}
+
 const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume barely changes from candle to candle and this mostly follows price.';
 
 export const INDICATORS: IndicatorDef[] = [
@@ -266,6 +287,33 @@ export const INDICATORS: IndicatorDef[] = [
       }
       return { allocation, target, universal, best };
     },
+  },
+  {
+    id: 'liquidity', name: 'Liquidity Map', short: 'Liquidity', group: 'Liquidity', placement: 'price', format: 'price', quietParams: true,
+    blurb: 'Shades the chart where money has changed hands. Every dollar candle is the same amount of money, so each one is laid over the prices it traded through and carried forward in time; where they pile up the background darkens.',
+    note: 'Drawn from dollar candles alone, not from an order book. Older candles fade with the memory you set, so a band stays dark only while money keeps coming back to it.',
+    howTo: [
+      'Dark bands: prices where a lot of money traded recently. Light gaps: prices the market moved through quickly.',
+      'The shading to the right of the last candle is today’s map, carried forward.',
+      'In tests on 43 Binance markets, a dark band far from price turned price back a little more often than a light one at the same distance (about 60% against 55%). Near price it made no difference.',
+      'It is a map of where money met, not a signal: dark does not mean buy or sell.',
+      'The nearest dark band above and below, and the densest price, can be drawn as lines (off by default).',
+    ],
+    params: [
+      p('memory', 'Memory, half-life (days)', 7, 1, 90),
+      p('strength', 'Darkness %', 60, 10, 100, 5),
+    ],
+    outputs: [
+      { ...line('above', 'Band above', CORAL, 1), hint: 'Nearest dark band above the close', extra: true },
+      { ...line('below', 'Band below', TEAL, 1), hint: 'Nearest dark band below the close', extra: true },
+      { ...line('densest', 'Densest', SLATE, 1), hint: 'The price where the most money sits right now', extra: true },
+    ],
+    compute: (bars, { memory }) => {
+      const grid = liquidityFor(bars, memory);
+      const levels = liquidityLevels(grid, bars.map((bar) => bar.close));
+      return { above: levels.above, below: levels.below, densest: levels.densest };
+    },
+    heat: (bars, { memory, strength }) => ({ grid: liquidityFor(bars, memory), strength: strength / 100 }),
   },
   {
     id: 'sma', name: 'Simple moving average', short: 'SMA', group: 'Moving averages', placement: 'price', format: 'price',
@@ -722,6 +770,8 @@ export function computeIndicators(bars: DollarBar[], instances: IndicatorInstanc
     const def = BY_ID.get(instance.type);
     if (!def || !instance.visible) return [];
     const params = normalizeParams(def, instance.params);
-    return [{ instance, def, label: indicatorLabel(def, params), series: def.compute(bars, params) }];
+    const computed: ComputedIndicator = { instance, def, label: indicatorLabel(def, params), series: def.compute(bars, params) };
+    if (def.heat) computed.heat = def.heat(bars, params);
+    return [computed];
   });
 }

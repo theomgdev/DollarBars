@@ -13,6 +13,7 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type PriceFormat,
+  type SeriesType,
   type Time,
 } from 'lightweight-charts';
 import type { DollarBar } from '../domain/types';
@@ -20,6 +21,7 @@ import { outputShown, type ComputedIndicator, type OutputDef } from '../domain/i
 import { dayKey, formatClock, formatDateTime, formatDay, formatIndicatorValue, formatPercent, formatPrice, type TimeZoneMode } from '../domain/format';
 import { axisTimeToBucket, bucketToAxisTime } from './volumeAxis';
 import type { ChartPalette } from './theme';
+import { HeatLayer } from './heatLayer';
 import { barIndexAt, type ChartMarker, type ChartPriceLine, type ChartPrimitive } from './chartTypes';
 import { crosshair } from '../state/workspace';
 
@@ -53,6 +55,10 @@ interface VolumeChartProps {
   onPriceLineDrag?: (id: string, price: number) => void;
   primitives?: ChartPrimitive[];
   syncCrosshair?: boolean;
+  /** While hovering, label each line's value at the hovered candle on the price axis. */
+  hoverValues?: boolean;
+  /** A click on a chart marker (news, trade …), with the marker's id. */
+  onMarkerClick?: (id: string) => void;
   ref?: Ref<ChartHandle>;
 }
 
@@ -119,13 +125,15 @@ const LINE_STYLES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: 
 
 export function VolumeChart({
   paneId, bars, datasetKey, decimals, timeZone, palette, showDuration, indicators, onHover, onIndicatorClick,
-  markers = NO_MARKERS, priceLines = NO_LINES, onPriceLineDrag, primitives = NO_PRIMITIVES, syncCrosshair = true, ref,
+  markers = NO_MARKERS, priceLines = NO_LINES, onPriceLineDrag, primitives = NO_PRIMITIVES, syncCrosshair = true, hoverValues = true, onMarkerClick, ref,
 }: VolumeChartProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | undefined>(undefined);
   const candlesRef = useRef<ISeriesApi<'Candlestick'> | undefined>(undefined);
   const durationRef = useRef<ISeriesApi<'Histogram'> | undefined>(undefined);
   const builtRef = useRef<BuiltIndicator[]>([]);
+  const heatRef = useRef(new Map<string, HeatLayer>());
+  const hoverLinesRef = useRef(new Map<ISeriesApi<SeriesType>, IPriceLine>());
   const barsRef = useRef<DollarBar[]>(bars);
   const indicatorsRef = useRef(indicators);
   const shownRef = useRef<{ key: string; bars: DollarBar[]; structure: string; params: string }>({ key: '', bars: [], structure: '', params: '' });
@@ -139,6 +147,8 @@ export function VolumeChart({
   const markersApiRef = useRef<ISeriesMarkersPluginApi<Time> | undefined>(undefined);
   const linesRef = useRef(new Map<string, { line: IPriceLine; spec: ChartPriceLine }>());
   const dragRef = useRef(onPriceLineDrag);
+  const markerClickRef = useRef(onMarkerClick);
+  markerClickRef.current = onMarkerClick;
   const [hoverIndex, setHoverIndex] = useState<number>();
   const [panes, setPanes] = useState<PaneLegend[]>([]);
 
@@ -211,6 +221,8 @@ export function VolumeChart({
   // Chart lifetime is independent from the data; it is created once.
   useEffect(() => {
     const host = hostRef.current;
+    const heatLayers = heatRef.current;
+    const hoverLines = hoverLinesRef.current;
     if (!host) return undefined;
     const start = paletteRef.current;
     const chart = createChart(host, {
@@ -280,6 +292,11 @@ export function VolumeChart({
       hoverRef.current(barsRef.current[index]);
       const bar = barsRef.current[index];
       if (bar && param.sourceEvent) crosshair.set({ time: bar.startTime, source: paneIdRef.current });
+    });
+
+    chart.subscribeClick((param) => {
+      const id = param.hoveredObjectId;
+      if (typeof id === 'string') markerClickRef.current?.(id);
     });
 
     // Pane edges move when the window resizes or someone drags a separator.
@@ -356,6 +373,8 @@ export function VolumeChart({
       markersApiRef.current?.detach();
       markersApiRef.current = undefined;
       lines.clear();
+      heatLayers.clear();
+      hoverLines.clear();
       chart.remove();
       chartRef.current = undefined;
       candlesRef.current = undefined;
@@ -527,6 +546,61 @@ export function VolumeChart({
     // The first data can change the price axis width, which moves nothing vertically but may add panes' content.
     if (!incremental) requestAnimationFrame(() => measureRef.current());
   }, [bars, datasetKey, indicators, structureKey, paramsKey]);
+
+  // Hover readout: each line's value at the hovered candle, as a label on its price axis (no line,
+  // so the crosshair stays free and the chart stays quiet). The candle's close gets one too.
+  useEffect(() => {
+    const lines = hoverLinesRef.current;
+    const wanted = new Map<ISeriesApi<SeriesType>, { value: number; color: string }>();
+    const index = hoverValues ? hoverIndex : undefined;
+    const bar = index !== undefined ? bars[index] : undefined;
+    if (bar && index !== undefined && index < bars.length - 1) {
+      const candles = candlesRef.current;
+      if (candles) wanted.set(candles as ISeriesApi<SeriesType>, { value: bar.close, color: bar.close >= bar.open ? palette.up : palette.down });
+      for (const item of builtRef.current) {
+        const computed = indicators.find((entry) => entry.instance.uid === item.uid);
+        if (!computed) continue;
+        for (const { output, series } of item.outputs) {
+          if (output.style === 'histogram') continue;
+          const value = computed.series[output.key]?.[index];
+          if (value !== undefined && Number.isFinite(value)) wanted.set(series as ISeriesApi<SeriesType>, { value, color: computed.instance.colors[output.key] ?? output.color });
+        }
+      }
+    }
+    for (const [series, line] of lines) {
+      if (wanted.has(series)) continue;
+      try { series.removePriceLine(line); } catch { /* the series is gone already */ }
+      lines.delete(series);
+    }
+    for (const [series, { value, color }] of wanted) {
+      const line = lines.get(series);
+      if (line) line.applyOptions({ price: value, color, axisLabelColor: color });
+      else lines.set(series, series.createPriceLine({ price: value, color, axisLabelColor: color, lineVisible: false, axisLabelVisible: true, title: '' }));
+    }
+  }, [hoverIndex, hoverValues, bars, indicators, palette, structureKey]);
+
+  // Liquidity shading behind the candles, one layer per map indicator.
+  useEffect(() => {
+    const candles = candlesRef.current;
+    if (!candles) return;
+    const layers = heatRef.current;
+    const wanted = new Map(indicators.filter((item) => item.heat).map((item) => [item.instance.uid, item]));
+    for (const [uid, layer] of layers) {
+      if (!wanted.has(uid)) {
+        candles.detachPrimitive(layer);
+        layers.delete(uid);
+      }
+    }
+    for (const [uid, item] of wanted) {
+      let layer = layers.get(uid);
+      if (!layer) {
+        layer = new HeatLayer();
+        candles.attachPrimitive(layer);
+        layers.set(uid, layer);
+      }
+      layer.set(item.heat!, palette.text);
+    }
+  }, [indicators, palette]);
 
   // Markers (trades, news, alerts) sit on the candle that was trading at their time.
   useEffect(() => {

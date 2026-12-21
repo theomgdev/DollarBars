@@ -10,7 +10,8 @@ import type { Settings } from '../hooks/usePersistentState';
 import { VolumeChart, type ChartHandle } from './VolumeChart';
 import { EmptyOverlay, ErrorOverlay, LoadingOverlay } from './StatusViews';
 import type { ChartPalette } from './theme';
-import { dropRuntime, publishRuntime, reveal, setActivePane, updatePane, WINDOWS, type PaneView } from '../state/workspace';
+import { dropRuntime, publishRuntime, reveal, setActivePane, updatePane, WINDOWS, workspace, type PaneView } from '../state/workspace';
+import { newsFocus } from '../state/news';
 import { useChartExtras } from '../hooks/useChartExtras';
 import { pushPrice, quoteKey } from '../data/priceHub';
 import { touchRange } from '../state/paper';
@@ -188,6 +189,14 @@ function ChartPaneInner({ view, active, compact, settings, palette, onOpenPicker
           timeZone={settings.timeZone}
           palette={palette}
           showDuration={settings.showDuration && !compact}
+          hoverValues={settings.hoverValues}
+          onMarkerClick={(id) => {
+            if (!id.startsWith('news:') && !id.startsWith('burst:')) return;
+            const marker = markers.find((item) => item.id === id);
+            if (!marker) return;
+            newsFocus.set({ id, time: marker.time });
+            workspace.patch({ dockOpen: true, dockTab: 'news' });
+          }}
           indicators={indicators}
           markers={markers}
           priceLines={priceLines}

@@ -421,6 +421,9 @@ textarea.draw-text:focus { height: 64px; }
 .news-main { display: grid; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
 .news-main:disabled, .news-main.static { cursor: default; }
 .news-main:hover:not(:disabled) .news-title { color: var(--accent); }
+/* The moment picked here or on the chart: same orange as its mark on the chart. */
+.news-row.is-selected { background: color-mix(in srgb, #ff8a3d 10%, transparent); box-shadow: inset 3px 0 0 #ff8a3d; padding-left: 9px; }
+.news-row.is-selected .news-title { color: var(--ink); font-weight: 600; }
 .news-meta { font: 0.68rem var(--mono); color: var(--ink-3); }
 .news-title { font-size: 0.82rem; line-height: 1.35; color: var(--ink); }
 .news-sub { font-size: 0.74rem; color: var(--ink-2); }

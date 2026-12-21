@@ -8,6 +8,8 @@ export interface Settings {
   timeZone: TimeZoneMode;
   candleStyle: 'classic' | 'mono';
   showDuration: boolean;
+  /** While hovering, show each line's value at that candle on the price axis. */
+  hoverValues: boolean;
   proxyTemplate: string;
   twelveDataKey: string;
   /** Indicators in the order they were added; hidden ones keep their settings. */
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timeZone: 'local',
   candleStyle: 'classic',
   showDuration: true,
+  hoverValues: true,
   proxyTemplate: '',
   twelveDataKey: '',
   indicators: DEFAULT_INDICATORS,

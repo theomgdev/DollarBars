@@ -87,14 +87,15 @@ uzaklaşırsınız.
 
 | Bölüm | Ne yapar | Nerede |
 |---|---|---|
-| Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa" | Sağ üstte düzen menüsü |
+| Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa". İmleç bir mumun üzerindeyken fiyat ekseni o mumun kapanışını ve her çizginin oradaki değerini gösterir | Sağ üstte düzen menüsü |
 | Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği; para mumlarının dolma hızına göre eğilir. Tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). 43 Binance piyasasında sınandı, 22'si yapım sırasında hiç kullanılmadı | `I` → Allocation, `G` |
-| İndikatörler | 24 yerleşik çalışma (Growth Compass, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
+| Liquidity Map | Grafiği paranın el değiştirdiği yerlerde gölgeler: her para mumu işlem gördüğü fiyatların üstüne serilir ve zamanda ileri taşınır; koyu bantlar alıcı ile satıcının sürekli buluştuğu, açık boşluklar fiyatın hızla geçtiği yerleri gösterir | `I` → Liquidity |
+| İndikatörler | 25 yerleşik çalışma (Growth Compass, Liquidity Map, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
 | Çizimler | Trend çizgisi, ışın, yatay ve dikey çizgi, kutu, Fibonacci, ölçüm (hareket, süre, dönen para), sabitlenmiş VWAP, not. Sürükleme, stil, kilit, gizleme; piyasa başına saklanır | Sol ray, `Alt` + harf |
 | Kâğıt üstünde işlem | Canlı fiyatlarla sanal para: piyasa, limit ve stop emirleri, kâr al ve zarar durdur, ayarlanabilir komisyon, kayma ve kaldıraç. Emirler grafikte durur ve sürüklenebilir. Günlük, her işlemin nedenini saklar | `T` |
 | Scriptler | Kendi JavaScript indikatör ve stratejileriniz, ana iş parçacığı dışında çalışır. Scriptler birbirini yapı taşı olarak çağırır, tek ya da çok piyasada işlem yapar, geçmişte tam raporla test edilir ve bot olarak kâğıt üstünde canlı çalışabilir | `E` |
 | Alarmlar | Fiyat geçer, yükselir, düşer, çizilmiş bir çizgiye değer ya da "para hücum ediyor" (bir mum belirlenen dakikadan hızlı doldu). İzin verilirse tarayıcı bildirimi | `A` |
-| Haber ve akış | Kripto ve hisse akışlarından başlıklar, GDELT dünya haberleri ve kendi eklediğiniz olaylar. Her kaydın ardından gelen hareket ve paranın ne kadar hızlandığı, o piyasanın kendi sıradan hareketlerine göre sıralanır. Patlamalar, mumların her zamankinden kat kat hızlı dolduğu bölümleri işaretler | `N` |
+| Haber ve akış | Kripto ve hisse akışlarından başlıklar, GDELT dünya haberleri ve kendi eklediğiniz olaylar. Her kaydın ardından gelen hareket ve paranın ne kadar hızlandığı, o piyasanın kendi sıradan hareketlerine göre sıralanır. Patlamalar, mumların her zamankinden kat kat hızlı dolduğu bölümleri işaretler. Seçtiğiniz an grafikte büyük ve turuncu çizilir; grafikteki bir haber işaretine tıklamak da onun satırını seçer | `N` |
 | Akış tarayıcı | Bir piyasa listesinde paranın şu an en hızlı nereye aktığını, arkasındaki hareket ve patlamalarla bulur | `S` |
 | Karşılaştırma | En fazla üç piyasayı grafiğin altında % değişim olarak, bu grafiğin para mumlarının kapanışında okur; her birinin ne kadar birlikte hareket ettiğini gösterir | `C` |
 | Replay | Geleceği gizler, geçmişte mum mum ilerler ya da 1× ile 10× arası oynatır. Yol boyunca al, sat, çevir ve kapat ile pratik yaparsınız; kararlarınız puanlanır | `R`, sonra `Space`, `←` `→` |
@@ -134,6 +135,19 @@ Emir akışı, likidite süpürmesi, emilim ve "smart money" öğrenicileri dahi
 para saatinin hızı ayakta kaldı. Üstünlük küçük, çoğu 2023–26'dan geliyor ve grafik yalnızca 90 gün yüklediğinde yarıya
 iniyor. Çalışmanın tamamı, kaybeden her motor ve kaynaklar [research/allocation/README_TR.md](research/allocation/README_TR.md)
 dosyasında. Bu bir araştırma aracıdır, yatırım tavsiyesi değildir.
+
+### Liquidity Map
+
+Bir para mumu sabit bir para dilimidir; işlem gördüğü fiyatlar, o dilim için alıcı ile satıcının buluştuğu yerdir.
+Liquidity Map her mumu kendi aralığının üstüne serer (yarısı tüm tepe–dip boyunca, yarısı gövdede) ve bir ışın gibi
+zamanda ileri taşır; eski mumlar seçtiğiniz yarı ömürle (varsayılan 7 gün) solar. Işınların üst üste bindiği yerde arka
+plan koyulaşır; böylece grafik tek bakışta paranın nerede buluşmaya devam ettiğini, fiyatın nereden hızla geçtiğini
+gösterir. Son mumun sağında bugünkü harita ileri taşınır. Yalnızca para mumlarından çizilir, emir defterinden değil.
+
+Growth Compass'ın kullandığı aynı 43 Binance piyasasında sınandı (grafiğin yüklediği gibi 90 günlük pencereler, 2020–26):
+fiyat, başladığı yerden uzaktaki (4–8 tipik mum boyu) koyu bir banda ulaştığında yaklaşık %60 oranında önce geri döndü;
+aynı uzaklıktaki açık bir bantta bu oran yaklaşık %55'ti. Bu fark her iki piyasa grubunda ve hem 2020–22 hem 2023–26'da
+görüldü. Fiyata yakın bantlarda fark yoktu; al ya da sat sinyali değildir. Ayrıntılar: [research/liquidity/README_TR.md](research/liquidity/README_TR.md).
 
 ### Bir dakikada scriptler
 
