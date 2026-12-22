@@ -235,6 +235,7 @@ function toDollarBars(bars: ScriptBar[]): DollarBar[] {
   return bars.map((bar, index) => ({
     id: index, bucket: index, startTime: bar.startTime, endTime: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close,
     baseVolume: bar.baseVolume, quoteVolume: bar.volume, minuteCount: bar.minutes, durationMs: bar.duration, isComplete: !bar.live,
+    ...(Number.isFinite(bar.buy) ? { buyQuoteVolume: bar.buy } : {}),
   }));
 }
 

@@ -18,6 +18,14 @@ describe('binance', () => {
     expect(candle).toMatchObject({ time: 60_000, open: 1, high: 2, low: 0.5, close: 1.5, baseVolume: 10, quoteVolume: 15 });
   });
 
+  it('keeps the money bought by takers (field 10) and caps it at the turnover', () => {
+    const withBuy = [60_000, '1.0', '2.0', '0.5', '1.5', '10', 119_999, '15', 3, '6', '9', '0'];
+    const odd = [120_000, '1.0', '2.0', '0.5', '1.5', '10', 179_999, '15', 3, '6', '99', '0'];
+    const [a, b] = parseKlines([withBuy, odd]);
+    expect(a.buyQuoteVolume).toBe(9);
+    expect(b.buyQuoteVolume).toBe(15);
+  });
+
   it('falls back to the market-data mirror when api.binance.com is blocked', async () => {
     const hosts: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

@@ -27,6 +27,8 @@ export interface Provider {
   concurrency: number;
   /** Native executed turnover, or shares × price. */
   quoteVolume: 'native' | 'estimated';
+  /** Reports the money bought by takers apart from the money sold (buyers vs sellers). */
+  flowSplit?: boolean;
   /** 'stream' = WebSocket; 'poll' = REST refresh every pollMs. */
   live: 'stream' | 'poll';
   pollMs: number;

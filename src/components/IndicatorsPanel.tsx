@@ -263,9 +263,9 @@ export function IndicatorsPanel({ indicators, focusUid, onChange, onClose }: Ind
                 <h4>{group}</h4>
                 <div className="add-grid">
                   {defs.map((def) => (
-                    <button key={def.id} type="button" className="add-item" onClick={() => add(def.id)} title={def.blurb}>
+                    <button key={def.id} type="button" className="add-item" onClick={() => add(def.id)} title={def.needsFlow ? `${def.blurb} Needs Binance.` : def.blurb}>
                       <b>{def.short}</b>
-                      <span>{def.name}</span>
+                      <span>{def.name}{def.needsFlow && <i className="add-tag">Binance</i>}</span>
                     </button>
                   ))}
                 </div>

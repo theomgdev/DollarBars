@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Instrument } from '../../domain/types';
 import type { ProviderSettings } from '../../data/providers/types';
-import { SIGNAL_TEXT, type FlowRead } from '../../domain/flow';
+import { signalText, type FlowRead } from '../../domain/flow';
 import { formatNotional, formatPercent, formatPrice, relativeAge } from '../../domain/format';
 import { quoteKey } from '../../data/priceHub';
 import { runScreen, screen, screenerPrefs, stopScreen, topMarkets, type ScreenRow } from '../../state/screener';
@@ -21,6 +21,7 @@ const SORTS = [
   { id: 'move1h', label: '1h', hint: 'Price move over the last hour' },
   { id: 'move24h', label: '24h', hint: 'Price move over the last day' },
   { id: 'traded24h', label: '$', hint: 'Dollars traded in the last day' },
+  { id: 'bought1h', label: 'Buyers', hint: 'Most one-sided last hour first: share bought by takers furthest from half (Binance)' },
 ] as const;
 
 function pace(value: number): string {
@@ -50,7 +51,7 @@ function FlowSpark({ read }: { read: FlowRead }) {
 function Row({ row, active, onOpen }: { row: ScreenRow; active: boolean; onOpen: () => void }) {
   const read = row.read;
   const watched = isWatched(row.instrument, watchlists.get());
-  const signal = read ? SIGNAL_TEXT[read.signal] : undefined;
+  const signal = read ? signalText(read) : undefined;
   return (
     <li className={`screen-row${active ? ' on' : ''}${read ? ` signal-${read.signal}` : ''}`}>
       <button type="button" className="screen-main" onClick={onOpen} title={`Open ${row.instrument.base} on the chart`}>
@@ -67,6 +68,7 @@ function Row({ row, active, onOpen }: { row: ScreenRow; active: boolean; onOpen:
             <span className="screen-signal" title={signal?.hint}>{signal?.label}</span>
             <span className="screen-sub">
               {pace(read.pace15)} last 15 min · {formatPercent(read.move24h)} 24h · {formatNotional(read.traded24h)}
+              {read.bought1h !== undefined && <> · <span title="Share of the last hour’s money bought by takers">{Math.round(read.bought1h * 100)}% bought 1h</span></>}
             </span>
           </>
         ) : (
@@ -122,6 +124,7 @@ export default function ScreenerPanel({ settings, onOpenMarket }: ScreenerPanelP
       if (!read) return -Infinity;
       if (prefs.sort === 'move1h') return Math.abs(read.move1h);
       if (prefs.sort === 'move24h') return Math.abs(read.move24h);
+      if (prefs.sort === 'bought1h') return read.bought1h === undefined ? -Infinity : Math.abs(read.bought1h - 0.5);
       return read[prefs.sort];
     };
     const sorted = [...list].sort((a, b) => value(b) - value(a));
@@ -164,7 +167,7 @@ export default function ScreenerPanel({ settings, onOpenMarket }: ScreenerPanelP
       )}
       <p className="news-note">
         Flow compares the last hour’s dollars with this market’s normal hour over two days: the same thing that makes a dollar candle fill faster.
-        Absorbing means heavy trading while the price barely moves.{state.at ? ` Read ${relativeAge(Date.now() - state.at)}.` : ''}
+        Absorbing means heavy trading while the price barely moves; on Binance it names the side that kept pushing.{state.at ? ` Read ${relativeAge(Date.now() - state.at)}.` : ''}
       </p>
     </div>
   );

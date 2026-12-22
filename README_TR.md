@@ -88,9 +88,10 @@ uzaklaşırsınız.
 | Bölüm | Ne yapar | Nerede |
 |---|---|---|
 | Grafikler | Yan yana 1, 2, 3 ya da 4 grafik; her birinin kendi piyasası, geçmişi ve mum boyu. İsteğe bağlı bağlı artı imleci ve "her grafikte aynı piyasa". İmleç bir mumun üzerindeyken fiyat ekseni o mumun kapanışını ve her çizginin oradaki değerini gösterir | Sağ üstte düzen menüsü |
-| Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği; para mumlarının dolma hızına göre eğilir. Tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). 43 Binance piyasasında sınandı, 22'si yapım sırasında hiç kullanılmadı | `I` → Allocation, `G` |
+| Growth Compass | Uzun vadede, maliyetler düşüldükten sonra en hızlı büyüme için paranızın ne kadarını tutmanız gerektiği; para mumlarının dolma hızına göre eğilir. Tek piyasada (indikatör) ya da grafiğin piyasası ile izleme listenizden oluşan bir sepette (panel). 65 Binance piyasasında sınandı, 44'ü yapım sırasında hiç kullanılmadı | `I` → Allocation, `G` |
 | Liquidity Map | Grafiği paranın el değiştirdiği yerlerde gölgeler: her para mumu işlem gördüğü fiyatların üstüne serilir ve zamanda ileri taşınır; koyu bantlar alıcı ile satıcının sürekli buluştuğu, açık boşluklar fiyatın hızla geçtiği yerleri gösterir | `I` → Liquidity |
-| İndikatörler | 25 yerleşik çalışma (Growth Compass, Liquidity Map, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
+| Alıcılar ve satıcılar | Binance'te her para mumunun ne kadarını takerların alıp ne kadarını sattığı: mum ayrıntılarında, *Buyers vs sellers*, *Cumulative delta* ve *Backed move* (hareketin akışın ödediği ve ödemediği kısmı) olarak, akış tarayıcıda ve scriptlerde | `I` → Buyers and sellers |
+| İndikatörler | 28 yerleşik çalışma (Growth Compass, Liquidity Map, Buyers vs sellers, Cumulative delta, Backed move, SMA, EMA, WMA, Hull, VWAP, Bollinger, Keltner, Donchian, SAR, SuperTrend, Ichimoku, ADX/DMI, Aroon, RSI, MACD, Stochastic, Stoch RSI, CCI, Williams %R, ROC, ATR, MFI, OBV). Bir çalışmanın birden çok kopyası aynı anda çalışabilir | `I` |
 | Çizimler | Trend çizgisi, ışın, yatay ve dikey çizgi, kutu, Fibonacci, ölçüm (hareket, süre, dönen para), sabitlenmiş VWAP, not. Sürükleme, stil, kilit, gizleme; piyasa başına saklanır | Sol ray, `Alt` + harf |
 | Kâğıt üstünde işlem | Canlı fiyatlarla sanal para: piyasa, limit ve stop emirleri, kâr al ve zarar durdur, ayarlanabilir komisyon, kayma ve kaldıraç. Emirler grafikte durur ve sürüklenebilir. Günlük, her işlemin nedenini saklar | `T` |
 | Scriptler | Kendi JavaScript indikatör ve stratejileriniz, ana iş parçacığı dışında çalışır. Scriptler birbirini yapı taşı olarak çağırır, tek ya da çok piyasada işlem yapar, geçmişte tam raporla test edilir ve bot olarak kâğıt üstünde canlı çalışabilir | `E` |
@@ -131,8 +132,10 @@ Testlerin sonucu, daha önce hiç görmediği 22 Binance piyasasında, işlem ba
 | Growth Compass, uzun geçmiş | +0,048 | +0,073 (22'de 15) | +0,005 |
 | Grafiğin gördüğü gibi, 90 gün | +0,016 | +0,042 (22'de 17) | −0,026 |
 
-Emir akışı, likidite süpürmesi, emilim ve "smart money" öğrenicileri dahil on iki motor denendi; yeni piyasalarda yalnızca
-para saatinin hızı ayakta kaldı. Üstünlük küçük, çoğu 2023–26'dan geliyor ve grafik yalnızca 90 gün yüklediğinde yarıya
+Sonradan eklenen ve daha önce hiç kullanılmamış üçüncü bir 22 piyasalık sette 2023–26'da yine %50'nin önündeydi (+0,046,
+22'de 12; grafiğin gördüğü gibi +0,025), 2020–22'de gerisindeydi (−0,029), 2020–26 boyunca +0,018. Emir akışı, likidite
+süpürmesi, emilim ve "smart money" öğrenicileri dahil on iki motor denendi; yeni piyasalarda yalnızca para saatinin hızı
+ayakta kaldı, ona alıcı/satıcı akışı eklemek denendiği iki sette de sonucu kötüleştirdi. Üstünlük küçük, çoğu 2023–26'dan geliyor ve grafik yalnızca 90 gün yüklediğinde yarıya
 iniyor. Çalışmanın tamamı, kaybeden her motor ve kaynaklar [research/allocation/README_TR.md](research/allocation/README_TR.md)
 dosyasında. Bu bir araştırma aracıdır, yatırım tavsiyesi değildir.
 
@@ -157,17 +160,38 @@ döndü mü? 21 piyasada on üç solma kuralı karşılaştırıldı; varsayıla
 | Yarı ömür 7 gün (ilk sürüm) | +3,1 puan | +1,8 puan (22'de 15 piyasa) |
 | **Patience 3 gün, geri dönüşte %20 erime (varsayılan)** | **+5,9 puan** | **+3,5 puan (22'de 19)** |
 
-Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan) ve artık fiyata yakın da görülüyor. Daha net etki hızda:
-piyasanın o anki hızı hesaba katılınca fiyat, aynı uzaklıktaki koyu bir bandı açık bir boşluğa göre yaklaşık 2–3 kat daha
-uzun sürede geçti; 43 piyasanın hepsinde (önceden yazıldı, yeni 22'de doğrulandı). Sağ kenardaki çubuklar ekrandaki son
+Fark fiyattan uzak bantlarda en büyük (yaklaşık 6 puan). Üçüncü bir 22 piyasalık sette +1,3 puana indi (2020–22'de +4,4,
+2023–26'da −0,8); yani geri dönme etkisi zayıf. Tutan etki hızda: piyasanın o anki hızı hesaba katılınca fiyat, aynı
+uzaklıktaki koyu bir bandı açık bir boşluğa göre yaklaşık 2–3 kat daha uzun sürede geçti; üç setteki 65 piyasanın hepsinde
+(önceden yazıldı, iki yeni sette doğrulandı). Sağ kenardaki çubuklar ekrandaki son
 mum için parayı fiyat fiyat gösterir; ayarlardan kapatılabilir. Paranın nerede buluştuğunu
 gösteren bir haritadır, al ya da sat sinyali değildir. Bantları alıcının mı satıcının mı kazandığına göre ayırma fikri
 ilk 21 piyasada umut verdi, yeni 22'de tutmadı; bu yüzden uygulamada yok. Ardından mumları dolma hızına göre
 ağırlıklandırmak, duvar saati yerine "para saati"yle soldurmak ve bantları agresif alıcı ya da satıcıya göre ayırmak
 denendi; hepsi iki veri setinde de düz eşit ağırlıktan zayıf çıktı. Gövde ve iğne aşağı yukarı aynı bilgiyi taşıyor,
 iğne kendi başına bir sinyal değil; her mumu tüm aralığına ve gövdesine birlikte yaymak denenen her şey kadar iyi. Varsayılan ayarlar geniş, düz bir bölgenin ortasında
-(2–7 gün hafıza, dönüşte %10–20 erime hemen hemen aynı puanı alıyor), yani şanslı bir nokta değil. Ayrıntılar:
+(2–7 gün hafıza, dönüşte %10–20 erime hemen hemen aynı puanı alıyor), yani şanslı bir nokta değil. Mumları gerçek
+alıcı/satıcı akışına göre ağırlıklandırmak (emilen, devam eden, pasif tarafa serilen) da testlerini geçemedi. Ayrıntılar:
 [research/liquidity/README_TR.md](research/liquidity/README_TR.md).
+
+### Alıcılar ve satıcılar
+
+Binance, takerların aldığı parayı (satış emrini yiyerek) sattıkları paradan (alış emrini yiyerek) dakika dakika ayrı verir.
+Para grafiğinde her mum aynı parayı tutar; bu yüzden hacmin mumları hâlâ birbirinden ayıran kısmı bu ayrımdır. DollarBars
+bunu tüm uygulamada taşır: mum ayrıntıları, üç indikatör, akış tarayıcı ve scriptler (`bar.buy`, `bar.sell`, `ta.delta()`,
+`ta.cvd()`, `ta.backed()`). Diğer kaynaklar bunu vermez; oralarda bu görünümler boş kalır.
+
+65 piyasadaki testlerin sonucu (kurallar iki yeni set okunmadan önce yazıldı):
+
+| Soru | Yanıt |
+|---|---|
+| Hareketin akışın ödemediği kısmı, ödediği kısımdan daha çok geri verilir mi? | Evet, iki yeni setin her döneminde 22 piyasanın 20–22'sinde |
+| Büyük ödenmemiş düşüşleri almak, taraf başına 12 bp ile aynı kuralın tüm düşüşe uygulanmasını geçer mi? | Evet, iki yeni sette 2020–22'de ve 2023–26'da (aynı süre tutmaya göre yılda +0,09 ile +0,15 log büyüme; 22'de 12–17 piyasa) |
+| Emilim mumları (tek yönlü yoğun akış, hareket yok) sonraki hareketi gösterir mi? | Hayır |
+| Ayrım, hareketin üstüne, düz bir yön ya da oynaklık tahminini iyileştirir mi? | Pek az ve her sette değil |
+| Tempo Compass'a ya da Liquidity Map'e yardım eder mi? | Hayır |
+
+Tüm not: [research/flow/README_TR.md](research/flow/README_TR.md).
 
 ### Bir dakikada scriptler
 

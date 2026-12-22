@@ -74,11 +74,14 @@ indicator({
     id: 'ex:effort',
     name: 'Effort vs result',
     kind: 'indicator',
-    blurb: 'Every candle is the same effort (money). A small move for that effort means someone is absorbing the orders.',
+    blurb: 'Every candle is the same effort (money). A small move for that effort means someone is absorbing the orders; on Binance it says whose.',
     source: `// Effort vs result, after Wyckoff. On dollar candles the effort is fixed,
 // so the result alone tells the story: how far did that much money move the price?
 // Low result (below 0.4) = absorption, a big player taking the other side.
 // High result (above 2) = the path of least resistance.
+// On Binance it also knows who pushed (bar.buy, bar.sell) and names the side that was absorbed.
+// Tested on 65 markets: absorption marks did not point the next move either way, so read them as
+// "who is meeting resistance", not as buy or sell.
 indicator({
   name: 'Effort vs result',
   inputs: { length: 50, absorb: 0.4, ease: 2 },
@@ -89,7 +92,14 @@ indicator({
     const typical = ta.sma(move, inputs.length);
     const result = typical > 0 ? move / typical : NaN;
     const trend = ta.ema(result, 10);
-    if (result < inputs.absorb && ta.tempo(inputs.length) > 1.5) mark('absorb', { color: '#4a90d9', position: 'belowBar', shape: 'circle' });
+    const flow = ta.delta();   // buyers minus sellers, -1..1 (NaN off Binance)
+    if (result < inputs.absorb && Number.isFinite(flow) && Math.abs(flow) > 0.15) {
+      // Takers pushed hard one way and price barely moved: resting orders on the other side soaked it up.
+      if (flow < 0) mark('sellers absorbed', { color: '#2fa38b', position: 'belowBar', shape: 'circle' });
+      else mark('buyers absorbed', { color: '#e2694f', position: 'aboveBar', shape: 'circle' });
+    } else if (result < inputs.absorb && !Number.isFinite(flow) && ta.tempo(inputs.length) > 1.5) {
+      mark('absorb', { color: '#4a90d9', position: 'belowBar', shape: 'circle' });
+    }
     return { result, trend };
   },
 });
@@ -276,6 +286,34 @@ strategy({
     const weights = {};
     for (const [symbol] of ranked) weights[symbol] = 1 / inputs.hold;
     return weights;   // markets left out are sold
+  },
+});
+`,
+  },
+  {
+    id: 'ex:unpaid',
+    name: 'Unpaid move fade',
+    kind: 'strategy',
+    blurb: 'Buys unusually large falls that sellers did not pay for. Needs Binance (buyers and sellers apart). Beat the same rule on the whole fall on 44 fresh markets; costs matter.',
+    source: `// A move has two parts: what takers' buying and selling paid for, and the rest (ta.backed).
+// On 65 Binance markets the unpaid part was given back more than the paid part over the next
+// half day, on almost every market. This rule (z below -1.5, out above 0, 12 bp a side, about a
+// quarter of the time in the market) was written down before it was run on two fresh sets of 22
+// markets: it beat the same rule on the whole move in 2020–22 and in 2023–26 on both, and beat
+// holding the market for the same share of time (about +0.09 to +0.15 log growth a year).
+// It won on 12–17 of 22 markets, not all: test it here, with your costs, before trusting it.
+strategy({
+  name: 'Unpaid move fade',
+  inputs: { length: 96, entry: 1.5, exit: 0 },
+  fee: 10,
+  slippage: 2,
+  onBar({ ta, inputs, plot }) {
+    const move = ta.backed(inputs.length);           // { paid, unpaid, move } in percent
+    const z = ta.zscore(move.unpaid, 500);           // how unusual the unpaid part is here
+    plot('unpaid', z, { color: '#e2694f', label: 'Unpaid (z)' });
+    if (!Number.isFinite(z)) return 0;               // no split on this venue, or warming up
+    if (z < -inputs.entry) return 1;                 // price fell further than sellers paid for
+    if (z > inputs.exit) return 0;                   // given back: step out
   },
 });
 `,

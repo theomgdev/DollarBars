@@ -230,6 +230,23 @@ her motor sayılınca düzeltilmiş (deflated) Sharpe oranı 0,77.
 - **Likidite ve smart money sinyalleri:** testlerimizde bu ufukta hiçbiri boyutlandırmaya yardım etmedi. Daha hızlı bir
   stratejide ya da başka bir kararda (giriş, stop) işe yarayabilirler; bunu sınamadık.
 
+## 3. tur: alıcılar ve satıcılar, ve üçüncü bir piyasa seti (22 Aralık)
+
+Tempo Compass, taker akışı eklenerek (işaretli dengesizlik ve CVD eksi fiyat ayrışması, aynı öğrenici) ve değiştirilmeden,
+daha önce hiç kullanılmamış üçüncü bir 22 piyasalık sette çalıştırıldı (`v2.ts` içinde `FLOW=1` ve `SHIP=1`). Dengelenen
+%50'ye göre kazanç:
+
+| | İlk 21, 2020–22 / 2023–26 | Yeni B, 2020–22 / 2023–26 / 2020–26 |
+|---|---|---|
+| Tempo Compass (uygulamadaki) | +0,053 / +0,067 (21'de 19) | −0,029 / **+0,046 (22'de 12)** / +0,018 |
+| Yalnız tempo öğrenicisi | +0,054 / +0,056 | −0,014 / +0,026 / +0,011 |
+| + ayrışma | +0,024 / +0,055 | −0,029 / +0,030 / +0,007 |
+| + akış + ayrışma | +0,030 / +0,053 | −0,042 / +0,020 / −0,005 |
+| Uygulamadaki, grafiğin gördüğü gibi (90 gün) | | −0,019 / +0,025 (22'de 13) / +0,009 |
+
+Akış iki sette de öğreniciyi kötüleştirdi; pusula değişmedi. Üçüncü sette yine 2023–26'da önde, 2020–22'de geride kaldı;
+üstünlük gerçek ama küçük ve düzensiz. Akış çalışmasının ayrıntıları: [research/flow](../flow/README_TR.md).
+
 ## Neden para mumları
 
 Zaman saatinde sakin bir gece ile bir çöküş birer adım sayılır; birkaç sert mum her kuralın puanını belirler. Para

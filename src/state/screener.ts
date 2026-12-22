@@ -21,13 +21,13 @@ export type Universe = 'watchlist' | 'top';
 interface ScreenerPrefs {
   universe: Universe;
   topCount: number;
-  sort: 'pace' | 'pace15' | 'move1h' | 'move24h' | 'traded24h';
+  sort: 'pace' | 'pace15' | 'move1h' | 'move24h' | 'traded24h' | 'bought1h';
 }
 
 export const screenerPrefs = persistentStore<ScreenerPrefs>('dollarbars:screener:v1', { universe: 'watchlist', topCount: 20, sort: 'pace' }, (state) => ({
   universe: state.universe === 'top' ? 'top' : 'watchlist',
   topCount: [10, 20, 30].includes(state.topCount) ? state.topCount : 20,
-  sort: ['pace', 'pace15', 'move1h', 'move24h', 'traded24h'].includes(state.sort) ? state.sort : 'pace',
+  sort: ['pace', 'pace15', 'move1h', 'move24h', 'traded24h', 'bought1h'].includes(state.sort) ? state.sort : 'pace',
 }));
 
 export const screen = createStore<{ rows: Record<string, ScreenRow>; order: string[]; running: boolean; at?: number; error?: string }>({ rows: {}, order: [], running: false });

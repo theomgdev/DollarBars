@@ -48,7 +48,7 @@ async function getWithFallback<T>(ctx: ProviderContext, path: string, signal?: A
   throw firstError;
 }
 
-type Kline = [number, string, string, string, string, string, number, string, number, ...unknown[]];
+type Kline = [number, string, string, string, string, string, number, string, number, string, string, ...unknown[]];
 
 export function parseKlines(payload: unknown): MinuteCandle[] {
   if (!Array.isArray(payload)) throw new MarketError('server', 'Binance sent candles in an unexpected format.');
@@ -64,6 +64,8 @@ export function parseKlines(payload: unknown): MinuteCandle[] {
       quoteVolume: Number(row[7]),
       trades: Number(row[8]),
     };
+    const buy = Number(row[10]);
+    if (Number.isFinite(buy) && buy >= 0) candle.buyQuoteVolume = Math.min(buy, candle.quoteVolume);
     if (finite(candle.time, candle.open, candle.high, candle.low, candle.close, candle.baseVolume, candle.quoteVolume)) candles.push(candle);
   }
   return candles;
@@ -77,12 +79,13 @@ function instrument(symbol: string, extra: Partial<Instrument> = {}): Instrument
 export const binance: Provider = {
   id: 'binance',
   label: 'Binance',
-  blurb: 'Largest spot crypto venue. Native turnover, live stream.',
+  blurb: 'Largest spot crypto venue. Native turnover, buyers and sellers apart, live stream.',
   assetClasses: ['crypto'],
   maxHistoryDays: 90,
   pageMinutes: () => PAGE,
   concurrency: 6,
   quoteVolume: 'native',
+  flowSplit: true,
   live: 'stream',
   pollMs: 10_000,
   featured: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'BTCTRY', 'ETHTRY'].map((symbol) => instrument(symbol)),
@@ -129,13 +132,15 @@ export const binance: Provider = {
       onOpen: () => undefined,
       onMessage: (data) => {
         try {
-          const message = JSON.parse(data) as { e?: string; k?: { t: number; o: string; h: string; l: string; c: string; v: string; q: string; n: number; x: boolean } };
+          const message = JSON.parse(data) as { e?: string; k?: { t: number; o: string; h: string; l: string; c: string; v: string; q: string; n: number; x: boolean; Q?: string } };
           if (message.e !== 'kline' || !message.k) return;
           const k = message.k;
           const candle: MinuteCandle = {
             time: k.t, open: Number(k.o), high: Number(k.h), low: Number(k.l), close: Number(k.c),
             baseVolume: Number(k.v), quoteVolume: Number(k.q), trades: k.n,
           };
+          const buy = Number(k.Q);
+          if (k.Q !== undefined && Number.isFinite(buy) && buy >= 0) candle.buyQuoteVolume = Math.min(buy, candle.quoteVolume);
           if (finite(candle.time, candle.open, candle.close, candle.quoteVolume)) handlers.onMinute(candle, k.x);
         } catch {
           // A malformed frame is skipped; the next one carries the full minute state again.

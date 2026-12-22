@@ -209,3 +209,26 @@ boşluklardan iki üç kat hızlı kayıp geçiyor. Yardım metni artık bunu s�
 npx vite-node research/liquidity/linger.ts -- <klasör>[,<klasör>]          # ham saat
 NORM=1 npx vite-node research/liquidity/linger.ts -- <klasör>[,<klasör>]   # tempoya göre
 ```
+
+## 6. tur: alıcılar ve satıcılar, ve üçüncü bir piyasa seti (22 Aralık)
+
+`flow.ts` her mumu gerçek taker akışına göre ağırlıklandırır ([research/flow](../flow/README_TR.md)) ya da pasif emirlerin
+beklediği tarafa doğru serer. Bu tur için daha önce hiç kullanılmamış üçüncü bir 22 piyasalık set (Yeni B) indirildi;
+böylece önceki her iddia da yeniden sınandı.
+
+| Haritayı kurma biçimi | İlk 21 | Yeni A | Yeni B |
+|---|---|---|---|
+| **Eşit ağırlık (varsayılan)** | **+5,9 (5,1 / 6,5)** | **+3,5 (4,3 / 3,0)** | **+1,3 (4,4 / −0,8)** |
+| Emilen mumlar daha çok sayılır | +5,3 | +3,5 | +1,6 |
+| Emilen mumlar daha çok sayılır, ×2 | +5,2 | +3,7 | +2,1 |
+| Her sürpriz daha çok sayılır | +5,9 | +4,1 | +1,7 |
+| Devam eden mumlar daha çok sayılır | +6,3 (5,9 / 6,7) | +4,3 (5,2 / 3,7) | +1,6 (4,3 / −0,4) |
+| Pasif tarafa doğru serilir, ×1 / ×2 | +5,2 / +4,9 | +3,5 / +3,3 | +1,6 / +1,8 |
+| Yalnız aralık (4. tur) | +6,1 | +3,6 | +1,6 (4,4 / −0,4) |
+
+(Puan önceki gibi; parantez içinde 2020–22 / 2023–26.) "Devam eden" için kural (iki yeni sette toplamda ve iki dönemde
+varsayılanı geçmek) Yeni B'de 2020–22'de 0,1 puanla kaldı; yalnız aralık orada eşit çıktı. Varsayılan kalıyor.
+
+Yeni B'de geri çevirme etkisi 2023–26'da neredeyse kayboldu. Hız etkisi kaybolmadı: hıza göre düzeltilmiş koyu ÷ açık,
+uzaklık bandına göre 2,04 / 2,85 / 6,64 (ayrılma) ve 2,39 / 3,26 / 5,21 (geçme), iki dönemde 3,6–4,5, 22 piyasanın 22'sinde.
+Bu yüzden yardım metni artık hıza dayanıyor ve geri çevirmeyi zayıf diye anıyor.

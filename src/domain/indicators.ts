@@ -1,6 +1,7 @@
 import type { DollarBar } from './types';
 import { GrowthEngine, TempoCompass } from './allocation';
 import { liquidityGrid, liquidityLevels, type LiquidityGrid } from './liquidity';
+import { backedMove, delta, imbalance } from './orderFlow';
 
 /**
  * Technical indicators, computed bar by bar on the dollar candles.
@@ -12,8 +13,8 @@ import { liquidityGrid, liquidityLevels, type LiquidityGrid } from './liquidity'
  */
 export type Values = number[];
 
-export type IndicatorGroup = 'Allocation' | 'Liquidity' | 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
-export const INDICATOR_GROUPS: IndicatorGroup[] = ['Allocation', 'Liquidity', 'Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
+export type IndicatorGroup = 'Allocation' | 'Liquidity' | 'Buyers and sellers' | 'Moving averages' | 'Bands and channels' | 'Trend' | 'Momentum' | 'Volatility and volume';
+export const INDICATOR_GROUPS: IndicatorGroup[] = ['Allocation', 'Liquidity', 'Buyers and sellers', 'Moving averages', 'Bands and channels', 'Trend', 'Momentum', 'Volatility and volume'];
 
 export interface ParamDef {
   key: string;
@@ -64,6 +65,8 @@ export interface IndicatorDef {
   range?: [number, number];
   format: ValueFormat;
   compute: (bars: DollarBar[], params: Record<string, number>) => Record<string, Values>;
+  /** Needs the buyers/sellers split, which only some venues report (Binance today). */
+  needsFlow?: boolean;
   /** A price × time shading drawn behind the candles (the liquidity map). */
   heat?: (bars: DollarBar[], params: Record<string, number>) => HeatShade;
 }
@@ -243,13 +246,15 @@ function liquidityFor(bars: DollarBar[], params: Record<string, number>): Liquid
   return grid;
 }
 
+const FLOW_NOTE = 'Needs a venue that reports buyers and sellers apart (Binance today); on other sources it stays empty. A taker who buys lifts the ask, one who sells hits the bid; the other side of every trade was a resting order.';
+
 const VOLUME_NOTE = 'Each dollar candle holds about the same money, so volume barely changes from candle to candle and this mostly follows price.';
 
 export const INDICATORS: IndicatorDef[] = [
   {
     id: 'compass', name: 'Growth Compass', short: 'Compass', group: 'Allocation', placement: 'pane', format: 'share', quietParams: true,
     blurb: 'How much of your money to hold in this market, from 0% (all cash) to 100%. It starts at 50% and leans in when dollar candles fill faster than usual, out when they fill slower.',
-    note: 'Reads the money clock: how fast each dollar candle fills. It holds 50% until it has 20 days of candles, so load 30 or 90 days. Tested out of sample on 43 Binance markets; a research tool, not financial advice.',
+    note: 'Reads the money clock: how fast each dollar candle fills. It holds 50% until it has 20 days of candles, so load 30 or 90 days. Tested out of sample on 65 Binance markets: ahead of a fixed 50% in 2023–26 on all three test sets, behind it in 2020–22 on the newest set. A research tool, not financial advice.',
     howTo: [
       'The line is the share to hold now. The dotted middle is 50%, the starting point.',
       'Above 50%: money is arriving faster than usual, so it holds more. Below 50%: slower, so it holds less.',
@@ -304,10 +309,10 @@ export const INDICATORS: IndicatorDef[] = [
     note: 'Drawn from dollar candles alone, not from an order book. Old money fades the way people let go of a position: most within days, a patient few for weeks; and when price trades back through a level, part of the money waiting there leaves, like holders getting out at break-even.',
     howTo: [
       'Dark bands: prices where a lot of money traded and is still waiting. Light gaps: prices with little money behind them.',
-      'Price slows down in dark bands and slides through light gaps: in tests on 43 Binance markets it took about 2–3 times longer to get through a dark band than a light gap, allowing for how fast the market was moving.',
+      'Price slows down in dark bands and slides through light gaps: in tests on 65 Binance markets it took about 2–3 times longer to get through a dark band than a light gap, allowing for how fast the market was moving. This held on every market, in all three test sets.',
       'The shading to the right of the last candle is today’s map, carried forward. The bars on the right edge show the same money price by price, for the last candle on screen: scroll back and they show the map as it was then.',
       'When price returns to a band, the band thins: some of the people waiting there have now traded. A band that survives several visits is a strong one.',
-      'In tests on 43 Binance markets, price turned back at a dark band more often than at a light one at the same distance, near and far (about 3–7 points more, most when far).',
+      'Price also turned back at a dark band a little more often than at a light one (about 1–6 points more, most when far), but on the newest test set this faded in 2023–26: lean on the speed, not on bounces.',
       'It is a map of where money met, not a signal: dark does not mean buy or sell.',
       'Fading: Patience (default) mimics how people give up over time; Half-life is the classic steady decay.',
     ],
@@ -329,6 +334,76 @@ export const INDICATORS: IndicatorDef[] = [
       return { above: levels.above, below: levels.below, densest: levels.densest };
     },
     heat: (bars, params) => ({ grid: liquidityFor(bars, params), strength: params.strength / 100, profile: params.profile !== 1 }),
+  },
+  {
+    id: 'delta', name: 'Buyers vs sellers', short: 'Buyers', group: 'Buyers and sellers', placement: 'pane', format: 'percent', needsFlow: true,
+    blurb: 'Who pushed each dollar candle: the money takers bought minus the money they sold, as a share of the candle. Every dollar candle is the same money, so this is the part of volume that still tells candles apart.',
+    note: FLOW_NOTE,
+    howTo: [
+      'Bars above zero: takers bought more than they sold in that candle; below zero: they sold more. +20% means 60% bought and 40% sold.',
+      'The line is the average over the length, so a lasting tilt stands out from single loud candles.',
+      'A move with flow on its side is easier to trust than one without; Backed move puts a number on that.',
+      'Tested on 65 Binance markets: on its own it says little about where price goes next. Use it to understand a move, not to call one.',
+    ],
+    params: [p('length', 'Average length', 20, 2, 500)],
+    outputs: [
+      { key: 'delta', label: 'Buyers − sellers', style: 'histogram', color: SLATE, hint: 'This candle: money bought by takers minus money sold, as a share of the candle' },
+      { ...line('average', 'Average', MUSTARD, 2), hint: 'Average of the bars over the length' },
+    ],
+    levels: [0],
+    compute: (bars, { length }) => {
+      const share = bars.map((bar) => imbalance(bar) * 100);
+      return { delta: share, average: ema(share, length) };
+    },
+  },
+  {
+    id: 'cvd', name: 'Cumulative delta', short: 'CVD', group: 'Buyers and sellers', placement: 'pane', format: 'compact', needsFlow: true,
+    blurb: 'A running total of money bought by takers minus money sold, from the first candle on screen. It climbs while buyers push and falls while sellers do.',
+    note: FLOW_NOTE,
+    howTo: [
+      'Read its slope, not its level: the level depends on where the chart starts.',
+      'Price and CVD going the same way: the move is being paid for. Price rising while CVD falls: the rise is coming from thin offers, not from eager buyers.',
+      'It replaces on-balance volume on this chart: on dollar candles OBV only counts up and down candles, while CVD counts the real money on each side.',
+    ],
+    params: [],
+    outputs: [line('value', 'CVD', BLUE)],
+    levels: [0],
+    compute: (bars) => {
+      let total = 0;
+      let started = false;
+      return {
+        value: bars.map((bar) => {
+          const d = delta(bar);
+          if (!Number.isFinite(d)) return started ? total : NaN;
+          started = true;
+          total += d;
+          return total;
+        }),
+      };
+    },
+  },
+  {
+    id: 'backed', name: 'Backed move', short: 'Backed', group: 'Buyers and sellers', placement: 'pane', format: 'percent', needsFlow: true,
+    blurb: 'Splits the move over the last candles into the part takers paid for and the part they did not. Paid: the push of buyers or sellers explains it. Not paid: price went there with little flow behind it, or against it.',
+    note: `${FLOW_NOTE} It learns from this market's own candles what a given push usually moves the price, so it needs a few hundred candles first.`,
+    howTo: [
+      'Paid by flow (teal): what the takers’ buying and selling account for, in percent.',
+      'Not paid (coral): the rest of the move. A rise with a big unpaid part came from offers stepping away, not from buyers; a fall with a big unpaid part came from bids stepping away.',
+      'In tests on 65 Binance markets (2020–26), moves tended to be partly given back over the next half day, and the unpaid part was given back more than the paid part, on almost every market and in both halves of the period.',
+      'On its own, on top of the move, the split improved a plain forecast only a little. It helps most at the extremes: buying unusually large falls that sellers did not pay for beat the same rule on the whole fall, in both halves of 2020–26, on two fresh sets of 22 markets each (example strategy: Unpaid move fade).',
+      'It reads how solid a move is. It is not a promise: test anything built on it with your own costs.',
+    ],
+    params: [p('length', 'Length (candles)', 96, 6, 1000)],
+    outputs: [
+      { ...line('paid', 'Paid by flow', TEAL, 2), hint: 'Part of the move the takers’ buying and selling explain, in percent' },
+      { ...line('unpaid', 'Not paid', CORAL, 2), hint: 'Part of the move with no flow behind it, in percent: given back more often in tests' },
+      { ...line('move', 'Whole move', SLATE, 1), hint: 'The whole move over the length, in percent (paid + not paid)', extra: true },
+    ],
+    levels: [0],
+    compute: (bars, { length }) => {
+      const split = backedMove(bars, Math.round(length));
+      return { paid: split.paid, unpaid: split.unpaid, move: split.move };
+    },
   },
   {
     id: 'sma', name: 'Simple moving average', short: 'SMA', group: 'Moving averages', placement: 'price', format: 'price',
@@ -575,7 +650,7 @@ export const INDICATORS: IndicatorDef[] = [
   {
     id: 'obv', name: 'On-balance volume', short: 'OBV', group: 'Volatility and volume', placement: 'pane', format: 'compact',
     blurb: 'Running total of volume, added on up candles and taken away on down candles.',
-    note: VOLUME_NOTE,
+    note: `${VOLUME_NOTE} On Binance, Cumulative delta counts the real money bought and sold instead.`,
     params: [],
     outputs: [line('value', 'OBV', BLUE)],
     compute: (bars) => {

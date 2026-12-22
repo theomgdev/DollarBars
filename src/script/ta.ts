@@ -7,6 +7,7 @@
  * That is why ta functions belong on every candle, outside `if` blocks (like Pine Script).
  */
 import type { ScriptBar } from './types';
+import { FlowSplitter } from '../domain/orderFlow';
 
 class Ring {
   private data: number[];
@@ -275,6 +276,41 @@ export function createTa(host: TaHost) {
     return bar.duration > 0 ? median / bar.duration : NaN;
   };
 
+  /** Buyers minus sellers as a share of this candle: −1 all sold by takers … +1 all bought. NaN off Binance. */
+  const delta = () => {
+    const bar = host.bar();
+    return Number.isFinite(bar.buy) && bar.volume > 0 ? (2 * bar.buy) / bar.volume - 1 : NaN;
+  };
+
+  /** Running total of money bought minus money sold by takers since the first candle (CVD). */
+  const cvd = () => {
+    const bar = host.bar();
+    const s = host.slot('cvd', () => ({ total: NaN }));
+    if (Number.isFinite(bar.buy)) s.total = (Number.isFinite(s.total) ? s.total : 0) + 2 * bar.buy - bar.volume;
+    return s.total;
+  };
+
+  /**
+   * The move over the last `length` candles split into the part takers paid for and the rest, in
+   * percent: { paid, unpaid, move }. In tests the unpaid part was given back more often (see Backed move).
+   */
+  const backed = (length = 96) => {
+    const bar = host.bar();
+    const n = len(length, 96);
+    const s = host.slot('backed', () => ({ splitter: new FlowSplitter(2000, 500, 200), paid: new Ring(n), move: new Ring(n), sp: 0, sm: 0 }));
+    const part = s.splitter.push({ open: bar.open, close: bar.close, quoteVolume: bar.volume, buyQuoteVolume: Number.isFinite(bar.buy) ? bar.buy : undefined });
+    if (!part) {
+      s.paid = new Ring(n); s.move = new Ring(n); s.sp = 0; s.sm = 0;
+      return { paid: NaN, unpaid: NaN, move: NaN };
+    }
+    const oldPaid = s.paid.push(part.paid);
+    const oldMove = s.move.push(part.move);
+    s.sp += part.paid - (oldPaid ?? 0);
+    s.sm += part.move - (oldMove ?? 0);
+    if (!s.move.full) return { paid: NaN, unpaid: NaN, move: NaN };
+    return { paid: s.sp * 100, unpaid: (s.sm - s.sp) * 100, move: s.sm * 100 };
+  };
+
   /** Hours of trading in this candle, a dollar candle's "clock". */
   const hours = () => host.bar().duration / 3_600_000;
 
@@ -307,7 +343,7 @@ export function createTa(host: TaHost) {
   return {
     sma, ema, rma, wma, hma, stdev, highest, lowest, prev, change, roc, tr, atr, rsi, macd, bb, stoch,
     crossover, crossunder, cross, rising, falling, cum, barssince, valuewhen, zscore, percentrank,
-    correlation, linreg, vwap, tempo, hours, pivothigh, pivotlow, nz,
+    correlation, linreg, vwap, tempo, hours, delta, cvd, backed, pivothigh, pivotlow, nz,
   };
 }
 

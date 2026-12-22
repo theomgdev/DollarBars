@@ -147,14 +147,15 @@ export function moneyClock(win: Bar[], mix = 1): number[] {
 }
 
 /** Score one way of building the map: per window, `options(win)` gives the grid options. */
-export function score(data: Bar[][], options: (win: Bar[]) => LiquidityOptions, clock?: (win: Bar[]) => number[]) {
+export function score(data: Bar[][], options: (win: Bar[]) => LiquidityOptions, clock?: (win: Bar[]) => number[], reshape?: (win: Bar[]) => Bar[]) {
   const table: Table = {};
   let wins = 0;
   for (const bars of data) {
     const own: Table = {};
     for (const win of windows(bars)) {
       const times = clock?.(win);
-      const grid = liquidityGrid(times ? win.map((b, i) => ({ ...b, time: times[i] })) : win, options(win));
+      const src = reshape ? reshape(win) : win;
+      const grid = liquidityGrid(times ? src.map((b, i) => ({ ...b, time: times[i] })) : src, options(win));
       touches(win, grid, (h) => {
         const cls = h.dense ? 'dense' : 'light';
         add(own, `${h.period}|${h.band}|${cls}`, h.outcome);

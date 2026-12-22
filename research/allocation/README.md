@@ -268,6 +268,22 @@ Sharpe ratio 0.77 counting every engine tried.
 - **Liquidity and smart-money signals:** none helped sizing at this horizon in our tests. They may still help a
   faster strategy or a different decision (entries, stops), which we did not test.
 
+## Round 3: buyers and sellers, and a third market set (Dec 22)
+
+Tempo Compass was run with taker flow added (signed imbalance and CVD-minus-price divergence, the same learner) and,
+unchanged, on a third set of 22 markets never used before (`FLOW=1` and `SHIP=1` in `v2.ts`). Gain over a rebalanced 50%:
+
+| | First 21, 2020–22 / 2023–26 | Fresh B, 2020–22 / 2023–26 / 2020–26 |
+|---|---|---|
+| Tempo Compass (shipped) | +0.053 / +0.067 (19 of 21) | −0.029 / **+0.046 (12 of 22)** / +0.018 |
+| Tempo learner alone | +0.054 / +0.056 | −0.014 / +0.026 / +0.011 |
+| + divergence | +0.024 / +0.055 | −0.029 / +0.030 / +0.007 |
+| + flow + divergence | +0.030 / +0.053 | −0.042 / +0.020 / −0.005 |
+| Shipped, as the chart sees it (90 days) | | −0.019 / +0.025 (13 of 22) / +0.009 |
+
+Flow made the learner worse on both sets, so the compass is unchanged. On the third set it again led in 2023–26 and
+lagged in 2020–22; the edge is real but small and uneven. Details of the flow study: [research/flow](../flow/README.md).
+
 ## Why dollar candles
 
 On a time clock a quiet night and a crash each count as one step, so a few violent candles dominate every rule's score.

@@ -68,6 +68,8 @@ export function toScriptBars(bars: readonly DollarBar[]): ScriptBar[] {
     close: bar.close,
     volume: bar.quoteVolume,
     baseVolume: bar.baseVolume,
+    buy: bar.buyQuoteVolume ?? NaN,
+    sell: bar.buyQuoteVolume === undefined ? NaN : bar.quoteVolume - bar.buyQuoteVolume,
     duration: bar.durationMs,
     minutes: bar.minuteCount,
     live: !bar.isComplete || Boolean(bar.isProvisional),

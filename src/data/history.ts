@@ -23,6 +23,12 @@ export function cacheKey(inst: Pick<Instrument, 'provider' | 'symbol'>): string 
   return `${inst.provider}:${inst.symbol}`;
 }
 
+/** Venues whose minutes carry the money bought by takers (see Provider.flowSplit). */
+const SPLIT_VENUES = ['binance:'];
+function splitVenue(key: string): boolean {
+  return SPLIT_VENUES.some((prefix) => key.startsWith(prefix));
+}
+
 export function clearHistoryCache(): void {
   cache.clear();
   void clearHistoryDb();
@@ -41,6 +47,8 @@ async function cachedEntry(key: string, persistent: boolean): Promise<CacheEntry
   if (memory || !persistent) return memory;
   const stored = await readHistory(key).catch(() => undefined);
   if (!stored || !stored.candles.length) return undefined;
+  // Saved before buyers and sellers were kept apart: download once more so every candle has the split.
+  if (splitVenue(key) && stored.candles.some((candle) => candle.buyQuoteVolume === undefined)) return undefined;
   const entry: CacheEntry = { ...stored, touched: Date.now() };
   // Another load may have filled memory while the disk read ran.
   const raced = cache.get(key);

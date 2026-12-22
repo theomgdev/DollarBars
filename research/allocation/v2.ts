@@ -424,6 +424,7 @@ const ABLATION = process.env.ABLATION === '1';
 const THETA = process.env.THETA === '1';
 const FRESH = process.env.FRESH === '1';
 const SHIP = process.env.SHIP === '1';
+const FLOW = process.env.FLOW === '1';
 const tempoShipped = (prior: number, lookbackDays = Infinity): Engine => (bars) => {
   const out = new Float64Array(bars.length).fill(0.5);
   const runFrom = (k: number, i: number, j: number) => {
@@ -447,7 +448,14 @@ const tempoShipped = (prior: number, lookbackDays = Infinity): Engine => (bars) 
   }
   return out;
 };
-const engines: Record<string, Engine> = SHIP ? {
+const engines: Record<string, Engine> = FLOW ? {
+  // Round 3 (Dec 22): does buy/sell flow add to tempo? Divergence = taker flow minus price over 50 candles.
+  'Fixed 50%': fixed(0.5),
+  'Tempo Compass (shipped)': tempoShipped(0.45),
+  'E4s tempo only': onsSmoothMasked([0, 0, 0, 1, 0, 0, 0]),
+  'E4s tempo + divergence': onsSmoothMasked([0, 1, 0, 1, 0, 0, 0]),
+  'E4s tempo + flow + divergence': onsSmoothMasked([1, 1, 0, 1, 0, 0, 0]),
+} : SHIP ? {
   'Fixed 50%': fixed(0.5),
   'Growth Compass (shipped)': compass,
   'Tempo Compass, no prior': tempoShipped(0),

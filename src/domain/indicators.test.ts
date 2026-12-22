@@ -30,8 +30,10 @@ function walk(count: number): DollarBar[] {
   let seed = 7;
   return Array.from({ length: count }, (_, i) => {
     seed = (seed * 16807) % 2147483647;
-    price *= 1 + ((seed / 2147483647) - 0.5) * 0.02;
-    return bar(i, price, price * 0.004);
+    const step = (seed / 2147483647) - 0.5;
+    price *= 1 + step * 0.02;
+    // Takers lean the way the candle moved, with some noise: about 40–60% bought.
+    return { ...bar(i, price, price * 0.004), buyQuoteVolume: 1_000_000 * (0.5 + step * 0.15 + Math.sin(i) * 0.03) };
   });
 }
 
@@ -90,6 +92,23 @@ describe('trend indicators', () => {
     const out = adx(bars, 14, 14);
     expect(out.plus[79]).toBeGreaterThan(out.minus[79]);
     expect(out.adx[79]).toBeGreaterThan(25);
+  });
+});
+
+describe('buyers and sellers indicators', () => {
+  it('stay empty on a venue without the split, and the split adds up', () => {
+    const plain = walk(400).map(({ buyQuoteVolume: _drop, ...rest }) => rest);
+    for (const id of ['delta', 'cvd', 'backed']) {
+      const def = INDICATORS.find((item) => item.id === id)!;
+      expect(def.needsFlow).toBe(true);
+      const out = def.compute(plain, createIndicator(id).params);
+      for (const values of Object.values(out)) expect(values.every(Number.isNaN)).toBe(true);
+    }
+    const bars = walk(400);
+    const delta = INDICATORS.find((item) => item.id === 'delta')!.compute(bars, { length: 20 });
+    expect(delta.delta[5]).toBeCloseTo(((2 * bars[5].buyQuoteVolume!) / 1_000_000 - 1) * 100, 9);
+    const cvd = INDICATORS.find((item) => item.id === 'cvd')!.compute(bars, {}).value;
+    expect(cvd[2]).toBeCloseTo(bars.slice(0, 3).reduce((sum, b) => sum + 2 * b.buyQuoteVolume! - b.quoteVolume, 0), 3);
   });
 });
 

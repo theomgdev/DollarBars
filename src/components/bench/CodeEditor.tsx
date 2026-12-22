@@ -76,7 +76,7 @@ const CTX: Completion[] = [
   { label: 'universe', type: 'property' },
   { label: 'overlay', type: 'property' },
 ];
-const BAR: Completion[] = ['open', 'high', 'low', 'close', 'volume', 'baseVolume', 'duration', 'minutes', 'time', 'startTime', 'index', 'live'].map((label) => ({ label, type: 'property' }));
+const BAR: Completion[] = ['open', 'high', 'low', 'close', 'volume', 'baseVolume', 'buy', 'sell', 'duration', 'minutes', 'time', 'startTime', 'index', 'live'].map((label) => ({ label, type: 'property' }));
 
 function complete(context: CompletionContext) {
   const member = context.matchBefore(/(ta|bar)\.\w*/);

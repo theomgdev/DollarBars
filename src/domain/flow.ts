@@ -26,6 +26,11 @@ export interface FlowRead {
   last: number;
   lastTime: number;
   signal: FlowSignal;
+  /** Share of the last hour's / day's money bought by takers, 0–1, when the venue reports it. */
+  bought1h?: number;
+  bought24h?: number;
+  /** For 'absorbing': which side kept pushing while price stood still (the other side soaked it up). */
+  pushing?: 'buyers' | 'sellers';
 }
 
 function median(values: number[]): number {
@@ -60,6 +65,17 @@ export const SIGNAL_TEXT: Record<FlowSignal, { label: string; hint: string }> = 
   normal: { label: 'Normal', hint: 'Flow and move within the usual range.' },
 };
 
+/** The screener's label, naming the side being absorbed when the venue reports buyers and sellers apart. */
+export function signalText(read: Pick<FlowRead, 'signal' | 'pushing'>): { label: string; hint: string } {
+  if (read.signal === 'absorbing' && read.pushing === 'buyers') {
+    return { label: 'Buyers absorbed', hint: 'Takers bought clearly more than they sold in the last hour, heavy trading, yet the price barely moved: resting sell orders are soaking up the buying.' };
+  }
+  if (read.signal === 'absorbing' && read.pushing === 'sellers') {
+    return { label: 'Sellers absorbed', hint: 'Takers sold clearly more than they bought in the last hour, heavy trading, yet the price barely moved: resting buy orders are soaking up the selling.' };
+  }
+  return SIGNAL_TEXT[read.signal];
+}
+
 export function readFlow(candles: readonly MinuteCandle[], now = Date.now(), hours = 48): FlowRead | undefined {
   if (candles.length < 30) return undefined;
   const lastCandle = candles[candles.length - 1];
@@ -68,13 +84,23 @@ export function readFlow(candles: readonly MinuteCandle[], now = Date.now(), hou
   const hourly = new Array<number>(hours).fill(0);
   let last15 = 0;
   let traded24h = 0;
+  let buy1h = 0;
+  let known1h = 0;
+  let buy24h = 0;
+  let known24h = 0;
   for (const candle of candles) {
     if (candle.time < start || candle.time >= end) continue;
     const slot = Math.floor((candle.time - start) / HOUR);
     hourly[slot] += candle.quoteVolume;
     if (candle.time >= end - 15 * MIN) last15 += candle.quoteVolume;
     if (candle.time >= end - 24 * HOUR) traded24h += candle.quoteVolume;
+    if (candle.buyQuoteVolume !== undefined) {
+      if (candle.time >= end - HOUR) { buy1h += candle.buyQuoteVolume; known1h += candle.quoteVolume; }
+      if (candle.time >= end - 24 * HOUR) { buy24h += candle.buyQuoteVolume; known24h += candle.quoteVolume; }
+    }
   }
+  const bought1h = known1h > 0 && known1h >= 0.9 * hourly[hourly.length - 1] ? buy1h / known1h : undefined;
+  const bought24h = known24h > 0 && known24h >= 0.9 * traded24h ? buy24h / known24h : undefined;
   const before = hourly.slice(0, -1).filter((value) => value > 0);
   const usualHour = median(before);
   const lastHour = hourly[hourly.length - 1];
@@ -101,5 +127,8 @@ export function readFlow(candles: readonly MinuteCandle[], now = Date.now(), hou
   else if (pace15 >= 2.5) signal = 'heating';
   else if (pace <= 0.4) signal = 'asleep';
 
-  return { hourly, usualHour, pace, pace15, move1h, move24h, usualMove, traded24h, last, lastTime: lastCandle.time, signal };
+  // Who was being absorbed: the side that bought or sold clearly more while price stood still.
+  const pushing = signal === 'absorbing' && bought1h !== undefined && Math.abs(bought1h - 0.5) >= 0.04
+    ? (bought1h > 0.5 ? 'buyers' : 'sellers') : undefined;
+  return { hourly, usualHour, pace, pace15, move1h, move24h, usualMove, traded24h, last, lastTime: lastCandle.time, signal, bought1h, bought24h, pushing };
 }

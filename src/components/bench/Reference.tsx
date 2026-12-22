@@ -1,5 +1,5 @@
 const CTX: Array<[string, string]> = [
-  ['bar', 'open, high, low, close, volume (money traded), baseVolume, duration (ms to fill), minutes, time (close), startTime, live'],
+  ['bar', 'open, high, low, close, volume (money traded), buy and sell (money bought and sold by takers; NaN off Binance), baseVolume, duration (ms to fill), minutes, time (close), startTime, live'],
   ['past(n)', 'the candle n back, or undefined'],
   ['ta', 'indicators that keep their own memory: ta.ema(bar.close, 20)'],
   ['inputs', 'your settings, as declared in inputs: { … }'],

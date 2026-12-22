@@ -11,7 +11,7 @@ function asset(symbol: string, closes: number[]): AssetInput {
     const open = index ? closes[index - 1] : close;
     return {
       index, startTime: index * MIN, time: (index + 1) * MIN, open, high: Math.max(open, close) * 1.001, low: Math.min(open, close) * 0.999,
-      close, volume: 1e6, baseVolume: 1e6 / close, duration: MIN, minutes: 1, live: false,
+      close, volume: 1e6, baseVolume: 1e6 / close, buy: close >= open ? 6e5 : 4e5, sell: close >= open ? 4e5 : 6e5, duration: MIN, minutes: 1, live: false,
     };
   });
   return {
@@ -53,6 +53,18 @@ describe('DollarScript indicators', () => {
     const s = out.outputs![0].series.diff;
     const sma10 = closes.slice(150 - 9, 151).reduce((a, b) => a + b, 0) / 10;
     expect(s[150]).toBeCloseTo(sma10 - ema(closes, 30)[150], 8);
+  });
+
+  it('reads buyers and sellers: bar.buy, ta.delta, ta.cvd and ta.backed', () => {
+    const closes = wave(400);
+    const out = run(`indicator({ name: 'f', onBar({ bar, ta }) { const b = ta.backed(50); return { d: ta.delta(), c: ta.cvd(), s: bar.buy + bar.sell, p: b.paid, u: b.unpaid, m: b.move }; } })`, [asset('X', closes)]);
+    expect(out.error).toBeUndefined();
+    const s = out.outputs![0].series;
+    expect(s.s[10]).toBeCloseTo(1e6);
+    expect(Math.abs(s.d[10])).toBeCloseTo(0.2);
+    expect(s.c[1]).toBeCloseTo(s.d[0] * 1e6 + s.d[1] * 1e6);
+    expect(s.p[300] + s.u[300]).toBeCloseTo(s.m[300], 9);
+    expect(Number.isNaN(s.p[100])).toBe(true);
   });
 
   it('stops a script that calls itself', () => {

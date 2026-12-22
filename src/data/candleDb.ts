@@ -3,11 +3,13 @@ import type { MinuteCandle } from '../domain/types';
 /**
  * Downloaded 1-minute history kept in IndexedDB, so a market opened yesterday opens again in a
  * blink and only the minutes since then are fetched. Candles are packed into one Float64Array
- * per market (8 numbers a minute) to keep 90 days of BTC near 8 MB.
+ * per market (9 numbers a minute) to keep 90 days of BTC near 9 MB.
  */
 const DB_NAME = 'dollarbars';
 const STORE = 'history';
-const FIELDS = 8;
+const FIELDS = 9;
+/** Rows saved before the buyers/sellers split was kept hold 8 numbers a minute. */
+const OLD_FIELDS = 8;
 /** Markets kept on disk; the least recently used one goes first. */
 const MAX_MARKETS = 14;
 
@@ -18,6 +20,8 @@ export interface StoredHistory {
   packed: Float64Array;
   estimated: boolean;
   touched: number;
+  /** Numbers per minute in `packed`; missing on rows from before the buyers/sellers split (8). */
+  fields?: number;
 }
 
 let dbPromise: Promise<IDBDatabase | undefined> | undefined;
@@ -68,20 +72,22 @@ export function pack(candles: readonly MinuteCandle[]): Float64Array {
     out[at + 5] = candle.baseVolume;
     out[at + 6] = candle.quoteVolume;
     out[at + 7] = candle.trades ?? -1;
+    out[at + 8] = candle.buyQuoteVolume ?? -1;
   });
   return out;
 }
 
-export function unpack(packed: Float64Array, estimated: boolean): MinuteCandle[] {
-  const count = Math.floor(packed.length / FIELDS);
+export function unpack(packed: Float64Array, estimated: boolean, fields = FIELDS): MinuteCandle[] {
+  const count = Math.floor(packed.length / fields);
   const out: MinuteCandle[] = new Array(count);
   for (let index = 0; index < count; index += 1) {
-    const at = index * FIELDS;
+    const at = index * fields;
     const candle: MinuteCandle = {
       time: packed[at], open: packed[at + 1], high: packed[at + 2], low: packed[at + 3], close: packed[at + 4],
       baseVolume: packed[at + 5], quoteVolume: packed[at + 6],
     };
     if (packed[at + 7] >= 0) candle.trades = packed[at + 7];
+    if (fields > OLD_FIELDS && packed[at + 8] >= 0) candle.buyQuoteVolume = packed[at + 8];
     if (estimated) candle.estimated = true;
     out[index] = candle;
   }
@@ -91,7 +97,7 @@ export function unpack(packed: Float64Array, estimated: boolean): MinuteCandle[]
 export async function readHistory(key: string): Promise<{ coveredFrom: number; coveredTo: number; candles: MinuteCandle[] } | undefined> {
   const row = await run<StoredHistory>('readonly', (store) => store.get(key));
   if (!row || !(row.packed instanceof Float64Array)) return undefined;
-  return { coveredFrom: row.coveredFrom, coveredTo: row.coveredTo, candles: unpack(row.packed, row.estimated) };
+  return { coveredFrom: row.coveredFrom, coveredTo: row.coveredTo, candles: unpack(row.packed, row.estimated, row.fields ?? OLD_FIELDS) };
 }
 
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
@@ -105,7 +111,7 @@ export function writeHistorySoon(key: string, coveredFrom: number, coveredTo: nu
     const list = candles();
     if (!list.length) return;
     const row: StoredHistory = {
-      key, coveredFrom, coveredTo, packed: pack(list), estimated: Boolean(list[0]?.estimated), touched: Date.now(),
+      key, coveredFrom, coveredTo, packed: pack(list), estimated: Boolean(list[0]?.estimated), touched: Date.now(), fields: FIELDS,
     };
     void run('readwrite', (store) => store.put(row)).then(() => prune(key));
   }, delay));

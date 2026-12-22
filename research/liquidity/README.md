@@ -203,3 +203,26 @@ slides through light gaps, two to three times over. The help text now says so.
 npx vite-node research/liquidity/linger.ts -- <dir>[,<dir>]          # raw hours
 NORM=1 npx vite-node research/liquidity/linger.ts -- <dir>[,<dir>]   # pace-adjusted
 ```
+
+## Round 6: buyers and sellers, and a third market set (Dec 22)
+
+`flow.ts` weights each candle by real taker flow (see [research/flow](../flow/README.md)) or lays it toward the side where
+passive orders waited. A third set of 22 markets (Fresh B, never used before) was downloaded for this round, so every
+earlier claim got a fresh check too.
+
+| Way of building the map | First 21 | Fresh A | Fresh B |
+|---|---|---|---|
+| **Equal weights (default)** | **+5.9 (5.1 / 6.5)** | **+3.5 (4.3 / 3.0)** | **+1.3 (4.4 / −0.8)** |
+| Absorbed candles count more | +5.3 | +3.5 | +1.6 |
+| Absorbed candles count more, ×2 | +5.2 | +3.7 | +2.1 |
+| Any surprise counts more | +5.9 | +4.1 | +1.7 |
+| Followed-through candles count more | +6.3 (5.9 / 6.7) | +4.3 (5.2 / 3.7) | +1.6 (4.3 / −0.4) |
+| Laid toward the passive side, ×1 / ×2 | +5.2 / +4.9 | +3.5 / +3.3 | +1.6 / +1.8 |
+| Range only (round 4) | +6.1 | +3.6 | +1.6 (4.4 / −0.4) |
+
+(Score as before; 2020–22 / 2023–26 in brackets.) The rule for "followed through" (beat the default pooled and in both
+periods on both fresh sets) failed by 0.1 point in 2020–22 on Fresh B; range only tied there. The default stays.
+
+On Fresh B the bounce effect nearly vanished in 2023–26. The speed effect did not: pace-adjusted dense ÷ light was
+2.04 / 2.85 / 6.64 (leave) and 2.39 / 3.26 / 5.21 (through) by distance band, 3.6–4.5 in both periods, 22 of 22 markets.
+So the help text now leans on speed and calls the bounce weak.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MinuteCandle } from './types';
-import { readFlow } from './flow';
+import { readFlow, signalText } from './flow';
 
 const MIN = 60_000;
 const END = 1_800_000_000_000 - (1_800_000_000_000 % MIN);
@@ -40,5 +40,19 @@ describe('readFlow', () => {
   it('notices a market that went quiet or closed', () => {
     expect(readFlow(market((_, p) => ({ quote: 100, price: p })), END)!.signal).toBe('asleep');
     expect(readFlow(market((_, p) => ({ quote: 1000, price: p })), END + 40 * MIN)!.signal).toBe('closed');
+  });
+});
+
+describe('readFlow with buyers and sellers', () => {
+  it('names the side being absorbed and the share bought', () => {
+    const candles = market((_, p) => ({ quote: 4000, price: p })).map((c, i, all) => ({ ...c, buyQuoteVolume: c.quoteVolume * (i >= all.length - 60 ? 0.62 : 0.5) }));
+    const read = readFlow(candles, END)!;
+    expect(read.signal).toBe('absorbing');
+    expect(read.bought1h).toBeCloseTo(0.62, 2);
+    expect(read.pushing).toBe('buyers');
+    expect(signalText(read).label).toBe('Buyers absorbed');
+    const plain = readFlow(market((_, p) => ({ quote: 4000, price: p })), END)!;
+    expect(plain.bought1h).toBeUndefined();
+    expect(signalText(plain).label).toBe('Absorbing');
   });
 });

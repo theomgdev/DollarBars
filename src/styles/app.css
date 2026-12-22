@@ -428,6 +428,13 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 .fill { height: 10px; border: 1px solid var(--rule-strong); background: var(--sunk); margin-bottom: 10px; }
 .fill i { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease-out; }
 .forming.provisional .fill { border-style: dashed; }
+.flow-split { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; margin: 8px 0 2px; font-size: 0.78rem; }
+.flow-split-label { color: var(--ink-3); }
+.flow-split-bar { grid-column: 1 / -1; height: 6px; background: color-mix(in srgb, var(--down) 70%, var(--sunk)); }
+.flow-split-label + .flow-split-bar { grid-column: 2; }
+.flow-split-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--up) 80%, var(--sunk)); transition: width 0.4s ease-out; }
+.flow-split-figures { grid-column: 1 / -1; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.flow-split-figures b { font-weight: 500; }
 .forming.provisional .fill i { background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, color-mix(in srgb, var(--accent) 70%, transparent) 6px 12px); }
 
 .facts { display: grid; gap: 0; }
@@ -770,3 +777,5 @@ small { color: var(--ink-3); font-size: 0.84rem; line-height: 1.45; }
 }
 
 .shared-code { max-height: 46vh; overflow: auto; margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sunk); color: var(--ink); font: 12px/1.5 var(--mono); white-space: pre; }
+
+.add-tag { font-style: normal; font-size: 0.66rem; margin-left: 6px; padding: 0 4px; border: 1px solid var(--rule-strong); color: var(--ink-3); border-radius: 3px; vertical-align: 1px; }

@@ -37,11 +37,15 @@ export function volumeBars(
   const tolerance = thresholdTolerance(threshold);
   const bars: DollarBar[] = [];
   let active: Omit<DollarBar, 'id' | 'bucket' | 'durationMs' | 'isComplete'> | undefined;
+  // Buyers/sellers split is kept only while every minute of the candle reported it.
+  let buyKnown = true;
 
   const emit = (isComplete: boolean) => {
     if (!active) return;
+    const { buyQuoteVolume, ...rest } = active;
     bars.push({
-      ...active,
+      ...rest,
+      ...(buyKnown && buyQuoteVolume !== undefined ? { buyQuoteVolume } : {}),
       id: bars.length,
       bucket: bars.length + 1,
       durationMs: Math.max(0, active.endTime - active.startTime + 60_000),
@@ -65,8 +69,10 @@ export function volumeBars(
         close: candle.close,
         baseVolume: candle.baseVolume,
         quoteVolume: candle.quoteVolume,
+        buyQuoteVolume: candle.buyQuoteVolume ?? 0,
         minuteCount: 1,
       };
+      buyKnown = candle.buyQuoteVolume !== undefined;
     } else {
       active.endTime = candle.time;
       active.high = Math.max(active.high, candle.high);
@@ -74,6 +80,8 @@ export function volumeBars(
       active.close = candle.close;
       active.baseVolume += candle.baseVolume;
       active.quoteVolume += candle.quoteVolume;
+      active.buyQuoteVolume = (active.buyQuoteVolume ?? 0) + (candle.buyQuoteVolume ?? 0);
+      if (candle.buyQuoteVolume === undefined) buyKnown = false;
       active.minuteCount += 1;
     }
 
@@ -104,6 +112,7 @@ export function withLiveMinute(bars: readonly DollarBar[], live: MinuteCandle | 
       close: live.close,
       baseVolume: last.baseVolume + live.baseVolume,
       quoteVolume: last.quoteVolume + live.quoteVolume,
+      ...(last.buyQuoteVolume !== undefined && live.buyQuoteVolume !== undefined ? { buyQuoteVolume: last.buyQuoteVolume + live.buyQuoteVolume } : { buyQuoteVolume: undefined }),
       minuteCount: last.minuteCount + 1,
       durationMs: live.time - last.startTime + 60_000,
       isProvisional: true,
@@ -122,6 +131,7 @@ export function withLiveMinute(bars: readonly DollarBar[], live: MinuteCandle | 
     close: live.close,
     baseVolume: live.baseVolume,
     quoteVolume: live.quoteVolume,
+    ...(live.buyQuoteVolume !== undefined ? { buyQuoteVolume: live.buyQuoteVolume } : {}),
     minuteCount: 1,
     durationMs: 60_000,
     isComplete: false,

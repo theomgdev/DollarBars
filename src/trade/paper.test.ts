@@ -141,7 +141,7 @@ describe('paper account edge cases (QA)', () => {
 describe('strategies outside a backtest (QA)', () => {
   it('see the weight they hold as their position', async () => {
     const { execute } = await import('../script/engine');
-    const bars = Array.from({ length: 10 }, (_, index) => ({ index, time: (index + 1) * 60_000, startTime: index * 60_000, open: 1, high: 1, low: 1, close: 1, volume: 1, baseVolume: 1, duration: 60_000, minutes: 1, live: false }));
+    const bars = Array.from({ length: 10 }, (_, index) => ({ index, time: (index + 1) * 60_000, startTime: index * 60_000, open: 1, high: 1, low: 1, close: 1, volume: 1, baseVolume: 1, buy: NaN, sell: NaN, duration: 60_000, minutes: 1, live: false }));
     const response = execute({
       id: 1, mode: 'indicator', library: {}, inputs: {}, equity: 1234,
       source: `strategy({ name: 'Flat check', onBar({ position, equity, i, plot }) { plot('pos', position); plot('eq', equity); if (position === 0) return 1; if (i === 6) return 0; } })`,

@@ -14,6 +14,10 @@ export interface ScriptBar {
   volume: number;
   /** Base units traded (shares, coins). */
   baseVolume: number;
+  /** Money bought by takers (lifting the ask). NaN when the venue does not report it (only Binance does today). */
+  buy: number;
+  /** Money sold by takers (hitting the bid): volume − buy. NaN when unknown. */
+  sell: number;
   /** How long the candle took to fill, in ms. Short = money arrived fast. */
   duration: number;
   /** 1-minute candles inside. */

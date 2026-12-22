@@ -71,6 +71,15 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           the same money price by price for the last candle on screen. It is drawn from dollar candles, not from an order
           book, and it is a map rather than a signal.
         </p>
+        <h3>Buyers and sellers</h3>
+        <p>
+          Every dollar candle holds the same money, so on Binance the part that still differs is who pushed: how much of it
+          takers bought (lifting the ask) and how much they sold (hitting the bid). The candle details show the split, and
+          three indicators (<kbd>I</kbd>, under Buyers and sellers) read it: <b>Buyers vs sellers</b> per candle,
+          <b> Cumulative delta</b>, and <b>Backed move</b>, which splits a move into the part the flow paid for and the part
+          it did not. In tests on 65 markets the unpaid part was given back more than the paid part. Other sources do not
+          report the split, so these stay empty there.
+        </p>
         <h3>News and flow</h3>
         <p>
           <b>News &amp; flow</b> measures what happened after each headline or event you note: the move, and how much faster

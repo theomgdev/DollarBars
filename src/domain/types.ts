@@ -31,6 +31,11 @@ export interface MinuteCandle {
   quoteVolume: number;
   /** Number of constituent trades when the venue provides it. */
   trades?: number;
+  /**
+   * Quote notional bought by takers (aggressive buyers lifting the ask), when the venue reports it
+   * (Binance). The rest of quoteVolume was sold by takers hitting the bid.
+   */
+  buyQuoteVolume?: number;
   /** True when quoteVolume was estimated as baseVolume × typical price. */
   estimated?: boolean;
 }
@@ -47,6 +52,11 @@ export interface DollarBar {
   close: number;
   baseVolume: number;
   quoteVolume: number;
+  /**
+   * Of quoteVolume, the money takers bought (lifted the ask). Present only when every minute in the
+   * candle reported it; quoteVolume − buyQuoteVolume is what takers sold.
+   */
+  buyQuoteVolume?: number;
   minuteCount: number;
   durationMs: number;
   isComplete: boolean;
